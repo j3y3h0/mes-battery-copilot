@@ -13,7 +13,8 @@ def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     op.execute("""CREATE TABLE documents (
         id uuid PRIMARY KEY, source_path varchar NOT NULL UNIQUE, title varchar NOT NULL,
-        doc_type varchar NOT NULL CHECK(doc_type IN ('sop','manual','alarm_guide','report_8d','adr','runbook')),
+        doc_type varchar NOT NULL
+            CHECK(doc_type IN ('sop','manual','alarm_guide','report_8d','adr','runbook')),
         acl_roles varchar[] NOT NULL, content_hash varchar NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())""")
     op.execute(f"""CREATE TABLE chunks (

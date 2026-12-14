@@ -31,3 +31,13 @@ python -m uv run uvicorn scripts.local_demo:create_demo --factory --host 127.0.0
 현재 실행 대상은 로컬 전용 더미 API다. S-1은 별도의 앱 팩토리 `copilot.main:create_app`을 추가하고 같은 환경변수를 읽는다. 운영 앱의 DB 연결 및 pgvector 검증은 S-3에서 수행한다.
 
 S-1 앱 실행: `uv run uvicorn copilot.main:create_app --factory --reload`
+
+## DB 와 문서 적재(S-3·S-4)
+
+```sh
+docker compose --profile dev up -d db
+COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot uv run alembic upgrade head
+COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot uv run python -m copilot.cli ingest --corpus corpus
+```
+
+`corpus/` 에는 가상 사내 문서 8개(SOP·알람 가이드·설비 매뉴얼·8D 보고서·기준서)가 있다. 같은 내용을 다시 적재하면 건너뛰고, 내용이나 임베딩 모델이 바뀐 문서만 다시 만든다.
