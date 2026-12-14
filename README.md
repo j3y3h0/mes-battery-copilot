@@ -29,3 +29,5 @@ python -m uv run uvicorn scripts.local_demo:create_demo --factory --host 127.0.0
 서버에는 `.env.server.example`을 기준으로 환경변수를 배포하거나 서버 전용 `.env`를 만든다. `COPILOT_DATABASE_URL`에는 실제 PostgreSQL URL(`postgresql+psycopg://`), `COPILOT_JWT_SECRET`에는 서버 전용 비밀값을 주입한다. 로컬 DB 파일과 실제 .env는 커밋하지 않는다.
 
 현재 실행 대상은 로컬 전용 더미 API다. S-1은 별도의 앱 팩토리 `copilot.main:create_app`을 추가하고 같은 환경변수를 읽는다. 운영 앱의 DB 연결 및 pgvector 검증은 S-3에서 수행한다.
+
+S-1 앱 실행: `uv run uvicorn copilot.main:create_app --factory --reload`
