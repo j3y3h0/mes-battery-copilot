@@ -25,10 +25,11 @@ exclude = ["CODEX_TASKS.md"]
 
 [tool.pyright]
 typeCheckingMode = "standard"
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
 pythonVersion = "3.12"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 asyncio_mode = "auto"
 markers = ["integration: DB·Docker가 필요한 테스트"]

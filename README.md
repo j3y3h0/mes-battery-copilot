@@ -11,3 +11,21 @@ uv sync
 uv run pytest
 uv run ruff check .
 ```
+
+## Windows 로컬 더미 실행
+
+저장소 루트에서 PowerShell로 실행한다. Python에 포함된 SQLite를 사용하며 첫 실행 때 `.local/demo.sqlite3`에 가상 설비 두 대를 등록한다.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+python -m uv sync --locked
+python -m uv run uvicorn scripts.local_demo:create_demo --factory --host 127.0.0.1 --port 8000
+```
+
+[설비 목록](http://127.0.0.1:8000/demo/equipment)에서 FM-101(가동), FM-102(점검)를 확인한다. Ctrl+C로 종료한다. 재실행해도 설비가 중복되지 않는다. uv를 독립 실행 파일로 설치했다면 `python -m uv` 대신 `uv`를 사용한다.
+
+## 서버 설정과 S-1 인계
+
+서버에는 `.env.server.example`을 기준으로 환경변수를 배포하거나 서버 전용 `.env`를 만든다. `COPILOT_DATABASE_URL`에는 실제 PostgreSQL URL(`postgresql+psycopg://`), `COPILOT_JWT_SECRET`에는 서버 전용 비밀값을 주입한다. 로컬 DB 파일과 실제 .env는 커밋하지 않는다.
+
+현재 실행 대상은 로컬 전용 더미 API다. S-1은 별도의 앱 팩토리 `copilot.main:create_app`을 추가하고 같은 환경변수를 읽는다. 운영 앱의 DB 연결 및 pgvector 검증은 S-3에서 수행한다.

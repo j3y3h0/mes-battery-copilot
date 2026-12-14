@@ -5,6 +5,7 @@
 | 단계 | 내용 | 결정·주의 |
 |---|---|---|
 | S-0 | Python 패키지, 단위 테스트, CI 구성 | Python 3.12 기준, 의존성은 uv.lock으로 재현 |
+| S-1 준비 | Windows localhost SQLite 설비 데모와 서버 설정 예제 | S-1 앱은 별도 진입점, 운영 DB는 PostgreSQL |
 
 ## 사람이 할 일
 
