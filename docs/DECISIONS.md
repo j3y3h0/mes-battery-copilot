@@ -1,6 +1,6 @@
 # 설계 결정 기록
 
-각 결정에는 맥락, 결정, 대안, 결과를 기록한다.
+각 결정에는 맥락, 결정, 대안, 결과와 해당 코드 경로를 기록한다. 번호는 001~011 이며 003a 는 S-1 준비 단계에서 끼워 넣은 결정이다. 그림과 모듈 책임은 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## ADR-001 · Python과 FastAPI
 
@@ -8,6 +8,7 @@
 - 결정: AI 서비스는 Python과 FastAPI로 개발하고 MES에 MCP로 연결한다.
 - 대안: 기존 .NET 서비스 안에 AI 모듈을 추가한다.
 - 결과: 두 서비스를 별도로 배포하고 Python 평가 도구를 활용할 수 있다.
+- 코드: `src/copilot/main.py`, `pyproject.toml`
 
 ## ADR-002 · OpenAI 호환 API
 
@@ -15,6 +16,7 @@
 - 결정: OpenAI 호환 HTTP API를 사용하고 모델과 base_url은 설정에서 지정한다.
 - 대안: 모델 제공자별 SDK를 각각 연동한다.
 - 결과: 같은 호출 코드를 클라우드와 vLLM·Ollama 서버에 사용할 수 있다.
+- 코드: `src/copilot/llm/openai_compat.py`, `src/copilot/llm/factory.py`, `config/providers.yaml`
 
 ## ADR-003 · 직접 구현하는 도구 호출 루프
 
@@ -22,6 +24,7 @@
 - 결정: 도구 선택과 응답 검사를 명시적인 루프로 구현한다.
 - 대안: 범용 에이전트 프레임워크에 실행을 위임한다.
 - 결과: 고정 응답을 주입해 각 단계의 선택과 종료 조건을 테스트할 수 있다.
+- 코드: `src/copilot/agent/loop.py`, `src/copilot/llm/fake.py`
 
 ## ADR-003a · Windows 로컬 더미 저장소
 
@@ -29,10 +32,13 @@
 - 결정: 로컬 데모만 표준 라이브러리 SQLite를 사용하고 운영 설정은 별도 예제로 제공한다.
 - 대안: 메모리 더미는 재시작 때 상태를 잃고, PostgreSQL 컨테이너는 Docker가 필요하다.
 - 결과: 로컬에서 설치 없이 데이터를 유지할 수 있다. 운영용 pgvector 검색은 S-3 이후 PostgreSQL에서 검증한다.
+- 코드: `scripts/local_demo.py`
 
 ## ADR-004 · 본문 도구 호출
 
 일부 로컬 모델은 호출 객체를 본문에 쓴다. 해당 프로필에서만 JSON 객체를 복원한다. 기본 프로필은 본문을 그대로 전달한다.
+
+- 코드: `src/copilot/llm/openai_compat.py`(`tool_call_fallback`), `config/providers.yaml`
 
 ## ADR-005 · Postgres + pgvector
 
@@ -40,6 +46,7 @@
 - 결정: 벡터 검색도 PostgreSQL 의 pgvector 로 한다. 문서 권한은 `documents.acl_roles` 배열을 SQL 로 거른다.
 - 대안: 전용 벡터 DB(Qdrant 등).
 - 결과: 운영 대상이 하나다. 수백만 청크 규모가 되면 전용 DB 를 다시 검토한다.
+- 코드: `docker-compose.yml`(`db`), `src/copilot/db/models.py`, `migrations/`
 
 ## ADR-006 · 청킹 규칙: 제목 경계 + 표 보존
 

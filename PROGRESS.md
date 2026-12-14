@@ -16,9 +16,28 @@
 | S-8 | `/v1/chat`(JSON·SSE), JWT 역할 인증(만료는 앱 시계), 개발용 토큰 라우트(prod 에서 제거), 감사 로그(DB·메모리), `/v1/audit`(admin), `fake` 프로필용 규칙 기반 데모 모델 | ADR-010. 운영 서명 키 32자 이상 강제. 질문 2000자·대화 기록 20개·user/assistant 만 |
 | S-9 | 골든셋 30문항, 평가 하네스(recall@5·도구 정확도·포함 충족·거절·권한 누출·가드·대체 답·p50/p95), `eval` CLI, 규칙 기준선 리포트 커밋, CI 스모크(누출 시 실패) | `docs/EVAL.md`. demo-rules 기준선: 도구 80.0 %, 포함 80.0 %, 누출 0(가상·규칙 기준선, 모델 성능 아님) |
 | S-10 | Dockerfile(멀티스테이지·비루트·헬스체크), entrypoint(마이그레이션→적재→API), compose 프로필 dev·onprem(vLLM·TEI)·demo(Ollama), `${VAR:-기본값}` 프로필 치환, DEPLOY·SIZING 문서, CI docker 잡 | ADR-011. 로컬에서 이미지 빌드·컨테이너 healthy·readyz 확인. onprem 은 GPU 가 없어 문법만 검사 |
+| S-11 | `docs/ARCHITECTURE.md`(구성도·순서도·모듈 책임·Protocol 경계), README 첫 화면, ADR 001~011 코드 경로 점검, 문서 링크·ADR 검사 테스트 | 골격(S-0~S-11) 완료. 다음 작업 지시서는 `CODEX_TASKS_2.md` |
 
 ## 사람이 할 일
 
 - 실제 모델 평가: `.env` 에 클라우드 또는 사내 모델 값을 채우고 `uv run python -m copilot.cli eval --profile cloud --out eval/results/cloud-<모델>-<날짜>` 실행, 리포트를 커밋한다.
 - GPU 서버에서 `onprem` 프로필 실측: `docs/SIZING.md` 빈칸 채우기(모델·GPU·날짜·커밋 기록).
 - 실제 MES 연결 시험: MES 저장소에서 API 를 띄우고 읽기 전용 토큰을 받은 뒤 `COPILOT_MES_MCP_ENABLED=true`, `COPILOT_MES_MCP_ARGS='["run","--project","<MES 경로>/src/backend/Mes.Mcp"]'`, `MES_API_URL`, `MES_MCP_TOKEN` 을 넣고 서버를 띄워 도구 6개가 등록되는지 본다.
+
+## 다음 할 일
+
+골격 이후 순서. 위에서부터 한다.
+
+| 순서 | 할 일 | 왜 | 완료 기준 |
+|---|---|---|---|
+| N-1 | 실제 모델로 골든셋 평가(클라우드 1종 + 사내 후보 1종) | 지금 숫자는 규칙 기준선이라 모델 성능이 아니다 | `eval/results/<프로필>-<모델>-<날짜>/` 커밋, EVAL.md 비교표 |
+| N-2 | 골든셋 30 → 100문항 확대(역할·거절·다중 도구·대화 이어짐) | 30문항은 1문항이 3.3%p 라 비교가 흔들린다 | 유형별 최소 문항 수 충족, 스키마 검사 테스트 |
+| N-3 | 실제 임베딩으로 하이브리드 vs 벡터 단독 vs 키워드 단독 측정 | ADR-007 의 가정 검증(Fake 임베딩으로는 판단 불가) | recall@5·MRR 표, ADR-007 결과 갱신 |
+| N-4 | 리랭커 연결(`Reranker` 구현: 사내 리랭크 서버를 HTTP 로 호출) | 상위 5개 정밀도 | 켜고 끈 평가 비교, 지연 증가량 기록 |
+| N-5 | 오픈 모델 3~4종 비교(정확도·도구 호출 성공률·지연·VRAM·라이선스·출처 국가) | 사내 도입 후보 선정 근거, 출처 제한 정책 대응 | `docs/MODELS.md` 비교표, 추천과 이유 |
+| N-6 | 청킹 전략 비교(현재 제목 경계 vs 고정 길이 vs 표 분리) | ADR-006 결과에 남긴 실험 | recall@5 비교, ADR-006 갱신 |
+| N-7 | LoRA 파인튜닝 실험(`training/` 별도, 서빙 코드와 분리): 비가동 사유 분류 또는 8D 구조화 추출 | "프롬프트 vs RAG vs LoRA" 를 숫자로 비교 | 데이터 생성 스크립트·학습 설정·평가표, 어댑터를 vLLM LoRA 로 서빙 |
+| N-8 | 부하 테스트 스크립트(동시 사용자 N, p95, 오류율) | SIZING.md 실측 칸 채우기 | `scripts/loadtest.py`, SIZING 표 |
+| N-9 | MES 가 발급한 JWT 를 그대로 받기(검증 키·클레임 매핑) | 이중 로그인 제거, ADR-010 다음 단계 | MES 토큰으로 `/v1/chat` 통과 통합 테스트 |
+| N-10 | MES 웹에 코파일럿 패널(MES 저장소 쪽 작업, SSE 소비) | 현장 화면에서 바로 질문 | MES 저장소 PR, 근거 ID 클릭 시 원문 표시 |
+| N-11 | 관측(요청별 토큰·지연·가드 실패 사유 집계, 대시보드용 `/metrics`) | 운영 중 품질 하락 감지 | Prometheus 형식 지표, 대체 답 비율 경보 기준 |

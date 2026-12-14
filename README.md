@@ -1,20 +1,60 @@
 # mes-battery-copilot
 
-가상 공장을 대상으로 한 개인 프로젝트입니다. [배터리 화성 MES](https://github.com/j3y3h0/mes-battery-formation)의 조회 데이터와 사내 절차서를 근거로 현장 질문에 답하는 운영 코파일럿을 개발합니다. 조치 초안은 사람이 검토하고 승인합니다.
+> **가상 공장 · 개인 포트폴리오 프로젝트.** 실제 회사·제품·인물과 관계없다. 모든 문서와 수치는 지어낸 것이다.
 
-## 개발 시작
+가상 2차전지 화성 공정의 [배터리 화성 MES](https://github.com/j3y3h0/mes-battery-formation) 조회 데이터와 사내 절차서를 근거로, 현장 질문에 **근거 ID 를 단 답**을 내는 사내용 AI 코파일럿(FastAPI · RAG · 툴콜 에이전트)이다. 조치 결정과 승인은 사람이 한다.
 
-Python 3.12와 uv를 사용합니다.
+## 무엇을 보여 주나
+
+- **근거 검사**: 답의 숫자는 도구 근거에 있는 숫자만 허용하고, 숫자 문장마다 `[근거: ID]` 를 요구한다. 실패하면 한 번 다시 쓰고, 그래도 안 되면 근거 문장만으로 답한다([ADR-009](docs/DECISIONS.md)).
+- **권한 필터**: 역할(JWT)별로 볼 수 있는 문서를 검색 SQL 단계에서 거른다. 모델은 권한 밖 문서를 보지 못한다([ADR-010](docs/DECISIONS.md)).
+- **클라우드 ↔ 사내 전환**: LLM·임베딩을 OpenAI 호환 API 로만 불러, `.env` 프로필만 바꿔 클라우드·사내 vLLM·Ollama 로 옮긴다([DEPLOY.md](docs/DEPLOY.md)).
+- **평가 하네스**: 골든셋 30문항으로 검색 recall@5, 도구 정확도, 거절, 권한 누출, 가드 통과율, 지연을 재고 리포트를 커밋한다([EVAL.md](docs/EVAL.md)).
+
+## 30초 실행(실제 모델 없이)
+
+Docker 만 있으면 된다. `fake` 프로필은 규칙 기반 데모 모델과 가짜 MES 도구를 쓴다.
+
+```sh
+docker compose --profile dev up --build -d --wait
+```
+
+```sh
+TOKEN=$(curl -s -X POST localhost:8000/v1/dev/token -H 'content-type: application/json' -d '{"user_id":"sv.choi","roles":["supervisor"]}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+```
+
+```sh
+curl -s -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"question":"CHG-03 접촉 불량 알람 뜨면 뭐부터 확인해?"}'
+```
+
+데모 모델의 답 품질은 의미 없다. 흐름(검색 → 도구 → 근거 검사 → 감사 로그)을 보는 용도다.
+
+## 문서 지도
+
+| 문서 | 내용 |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 전체 구성·질문 순서도, 모듈 책임, 경계(Protocol) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록(ADR-001~011) |
+| [docs/EVAL.md](docs/EVAL.md) | 골든셋·지표·기준선 결과 |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | 배포 프로필, 클라우드→사내 전환, 폐쇄망 반입 |
+| [docs/SIZING.md](docs/SIZING.md) | GPU 사이징 계산식과 실측 칸 |
+| [PROGRESS.md](PROGRESS.md) | 단계별 진행, 사람이 할 일, 다음 할 일 |
+| [corpus/README.md](corpus/README.md) | 가상 사내 문서와 접근 역할 |
+
+## 개발
+
+Python 3.12 와 uv 를 쓴다.
 
 ```sh
 uv sync
-uv run pytest
-uv run ruff check .
+uv run ruff check . && uv run pyright && uv run pytest
 ```
 
-## Windows 로컬 더미 실행
+통합 테스트(`-m integration`)는 pgvector 가 있는 PostgreSQL 이 필요하다(`docker compose --profile dev up -d db`).
 
-저장소 루트에서 PowerShell로 실행한다. Python에 포함된 SQLite를 사용하며 첫 실행 때 `.local/demo.sqlite3`에 가상 설비 두 대를 등록한다.
+## Windows 로컬 더미 실행(DB·Docker 없이)
+
+S-1 이전부터 있던 최소 데모다. Python 에 포함된 SQLite 로 `.local/demo.sqlite3` 에 가상 설비 두 대를 만든다.
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -22,15 +62,7 @@ python -m uv sync --locked
 python -m uv run uvicorn scripts.local_demo:create_demo --factory --host 127.0.0.1 --port 8000
 ```
 
-[설비 목록](http://127.0.0.1:8000/demo/equipment)에서 FM-101(가동), FM-102(점검)를 확인한다. Ctrl+C로 종료한다. 재실행해도 설비가 중복되지 않는다. uv를 독립 실행 파일로 설치했다면 `python -m uv` 대신 `uv`를 사용한다.
-
-## 서버 설정과 S-1 인계
-
-서버에는 `.env.server.example`을 기준으로 환경변수를 배포하거나 서버 전용 `.env`를 만든다. `COPILOT_DATABASE_URL`에는 실제 PostgreSQL URL(`postgresql+psycopg://`), `COPILOT_JWT_SECRET`에는 서버 전용 비밀값을 주입한다. 로컬 DB 파일과 실제 .env는 커밋하지 않는다.
-
-현재 실행 대상은 로컬 전용 더미 API다. S-1은 별도의 앱 팩토리 `copilot.main:create_app`을 추가하고 같은 환경변수를 읽는다. 운영 앱의 DB 연결 및 pgvector 검증은 S-3에서 수행한다.
-
-S-1 앱 실행: `uv run uvicorn copilot.main:create_app --factory --reload`
+[설비 목록](http://127.0.0.1:8000/demo/equipment)에서 FM-101(가동), FM-102(점검)를 확인한다. 서버 배포 환경변수는 `.env.server.example` 을 기준으로 한다.
 
 ## DB 와 문서 적재(S-3·S-4)
 
