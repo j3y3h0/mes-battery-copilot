@@ -10,7 +10,7 @@ from copilot.main import create_app
 
 
 def test_health_and_request_id() -> None:
-    with TestClient(create_app(Settings(env="test"))) as client:
+    with TestClient(create_app(Settings(env="test", database_url="sqlite:///:memory:"))) as client:
         assert client.get("/healthz").status_code == 200
         response = client.get("/readyz", headers={"X-Request-ID": "demo"})
         assert response.status_code == 200

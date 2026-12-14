@@ -1,0 +1,18 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    profiles: [dev, onprem, demo]
+    environment:
+      # 로컬 개발용 계정. 운영에서는 별도 PostgreSQL 자격 증명을 주입한다.
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: copilot
+      POSTGRES_DB: copilot
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [copilot-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U copilot -d copilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  copilot-db: {}

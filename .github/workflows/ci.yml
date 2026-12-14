@@ -15,3 +15,28 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pyright
       - run: uv run pytest -m "not integration"
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          # CI 전용 일회성 계정
+          POSTGRES_USER: copilot
+          POSTGRES_PASSWORD: copilot
+          POSTGRES_DB: copilot_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U copilot -d copilot_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      COPILOT_DATABASE_URL: postgresql+psycopg://copilot:copilot@localhost:5432/copilot_test
+      COPILOT_TEST_DATABASE_URL: postgresql+psycopg://copilot:copilot@localhost:5432/copilot_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run alembic upgrade head
+      - run: uv run pytest -m integration

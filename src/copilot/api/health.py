@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Request, Response
 
 from copilot import __version__
+from copilot.db.session import db_ready
 
 router = APIRouter()
 
@@ -13,6 +14,8 @@ async def health() -> dict[str, str]:
 @router.get("/readyz")
 async def ready(request: Request, response: Response) -> dict[str, object]:
     ok = await request.app.state.llm.health()
+    checks = {"llm": ok, "db": await db_ready(request.app.state.engine)}
+    ok = all(checks.values())
     if not ok:
         response.status_code = 503
-    return {"status": "ok" if ok else "unavailable", "checks": {"llm": ok}}
+    return {"status": "ok" if ok else "unavailable", "checks": checks}

@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from copilot.api.health import router
 from copilot.clock import SystemClock
 from copilot.config import Settings, get_settings
+from copilot.db.session import create_engine
 from copilot.llm.factory import build_llm_client, load_profile
 from copilot.logging import configure_logging, request_id
 
@@ -22,9 +24,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.clock = SystemClock()
         profile = load_profile(config.providers_file, config.llm_profile)
         app.state.llm = client = build_llm_client(profile)
+        app.state.engine = engine = create_engine(config)
+        app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         try:
             yield
         finally:
+            await engine.dispose()
             await client.close()
 
     app = FastAPI(lifespan=lifespan)
