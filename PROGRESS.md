@@ -10,6 +10,7 @@
 | S-2 | OpenAI 호환 클라이언트와 스크립트 Fake, 프로필 | 외부 API 테스트는 모의 응답 사용 |
 | S-3 | pgvector compose, SQLAlchemy 모델, Alembic 0001, CI integration 잡 | 임베딩 차원은 `COPILOT_EMBED_DIM` 하나(기본 1024) |
 | S-4 | 임베딩 클라이언트(OpenAI 호환·Fake), 가상 문서 8개, 청킹, 멱등 적재 CLI | ADR-006. 내용 해시 또는 임베딩 모델이 바뀐 문서만 다시 적재. 문서 ID·알람 코드는 MES PLC_MAP 과 맞춤 |
+| S-5 | 하이브리드 검색(pgvector + Kiwi BM25 + RRF), 문서 권한 필터(SQL + 결과 로드 2중), `search` CLI | ADR-007. 코드 질의어 3배 가중. 하이브리드 vs 벡터 단독 비교는 실제 임베딩으로 S-9 에서 측정(Fake 로는 의미 없음) |
 
 ## 사람이 할 일
 

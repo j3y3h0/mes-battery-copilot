@@ -7,11 +7,12 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from copilot.config import Settings
 from copilot.db.session import create_engine, run_db
 from copilot.llm.factory import build_embedding_client, load_profile
+from copilot.rag.hybrid import HybridRetriever
 from copilot.rag.ingest import ingest_corpus
 
 
@@ -30,16 +31,47 @@ async def _ingest(settings: Settings, corpus: Path) -> dict[str, object]:
     return {"profile": settings.llm_profile, "embed_model": embedder.model, **asdict(report)}
 
 
+async def _search(
+    settings: Settings, query: str, roles: list[str], top_k: int, mode: str
+) -> list[dict[str, object]]:
+    embedder = build_embedding_client(load_profile(settings.providers_file, settings.llm_profile))
+    engine = create_engine(settings)
+    try:
+        retriever = HybridRetriever(async_sessionmaker(engine, expire_on_commit=False), embedder)
+        hits = await retriever.search(query, roles, top_k=top_k, mode=mode)
+    finally:
+        await engine.dispose()
+        await embedder.close()
+    return [
+        {
+            "source": f"{h.source_path}#{h.heading_path}",
+            "score": round(h.score, 4),
+            "vector_rank": h.vector_rank,
+            "keyword_rank": h.keyword_rank,
+            "text": h.text[:120],
+        }
+        for h in hits
+    ]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="copilot")
     sub = parser.add_subparsers(dest="command", required=True)
     ingest = sub.add_parser("ingest", help="corpus 마크다운을 DB 에 적재")
     ingest.add_argument("--corpus", type=Path, default=Path("corpus"))
+    search = sub.add_parser("search", help="하이브리드 검색 시험")
+    search.add_argument("query")
+    search.add_argument("--role", action="append", required=True, help="operator|supervisor|quality|admin")
+    search.add_argument("--top-k", type=int, default=5)
+    search.add_argument("--mode", choices=["hybrid", "vector", "keyword"], default="hybrid")
     args = parser.parse_args(argv)
     settings = Settings()
     if args.command == "ingest":
         result = run_db(_ingest(settings, args.corpus))
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.command == "search":
+        hits = run_db(_search(settings, args.query, args.role, args.top_k, args.mode))
+        print(json.dumps(hits, ensure_ascii=False, indent=2))
     return 0
 
 

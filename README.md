@@ -41,3 +41,9 @@ COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot
 ```
 
 `corpus/` 에는 가상 사내 문서 8개(SOP·알람 가이드·설비 매뉴얼·8D 보고서·기준서)가 있다. 같은 내용을 다시 적재하면 건너뛰고, 내용이나 임베딩 모델이 바뀐 문서만 다시 만든다.
+
+검색 시험(역할마다 볼 수 있는 문서가 다르다. 8D 보고서는 `quality`·`admin` 만):
+
+```sh
+COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot uv run python -m copilot.cli search "CHG_CONTACT_NG 알람 뜨면 뭐부터 확인해?" --role operator
+```

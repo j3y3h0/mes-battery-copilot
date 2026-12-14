@@ -19,6 +19,8 @@ dependencies = [
     "pgvector>=0.5.1",
     "alembic>=1.20.1",
     "aiosqlite>=0.22.1",
+    "kiwipiepy>=0.25.1",
+    "rank-bm25>=0.2.2",
 ]
 
 [tool.hatch.build.targets.wheel]
