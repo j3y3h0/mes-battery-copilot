@@ -222,3 +222,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 평가 실행 결과(기준선은 eval/results/baseline-* 로 따로 커밋)
+eval/results/latest/
+eval/results/ci/

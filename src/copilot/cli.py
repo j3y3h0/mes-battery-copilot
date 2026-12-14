@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from copilot.config import Settings
 from copilot.db.session import create_engine, run_db
+from copilot.eval.golden import load_golden
+from copilot.eval.runner import run_eval, write_outputs
 from copilot.llm.factory import build_embedding_client, load_profile
 from copilot.rag.hybrid import HybridRetriever
 from copilot.rag.ingest import ingest_corpus
@@ -64,6 +66,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     search.add_argument("--role", action="append", required=True, help="operator|supervisor|quality|admin")
     search.add_argument("--top-k", type=int, default=5)
     search.add_argument("--mode", choices=["hybrid", "vector", "keyword"], default="hybrid")
+    ev = sub.add_parser("eval", help="골든셋 평가(문서를 먼저 적재한다)")
+    ev.add_argument("--golden", type=Path, default=Path("eval/golden.yaml"))
+    ev.add_argument("--corpus", type=Path, default=Path("corpus"))
+    ev.add_argument("--profile", help="LLM 프로필(기본: COPILOT_LLM_PROFILE)")
+    ev.add_argument("--out", type=Path, default=Path("eval/results/latest"))
+    ev.add_argument("--fail-on-leak", action="store_true", help="권한 누출이 있으면 종료 코드 1")
     args = parser.parse_args(argv)
     settings = Settings()
     if args.command == "ingest":
@@ -72,6 +80,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "search":
         hits = run_db(_search(settings, args.query, args.role, args.top_k, args.mode))
         print(json.dumps(hits, ensure_ascii=False, indent=2))
+    elif args.command == "eval":
+        if args.profile:
+            settings = settings.model_copy(update={"llm_profile": args.profile})
+        items = load_golden(args.golden, args.corpus)
+        summary, results, env = run_db(run_eval(settings, items, args.corpus))
+        report = write_outputs(args.out, summary, results, env)
+        print(report.read_text(encoding="utf-8"))
+        if args.fail_on_leak and summary.permission_leaks:
+            return 1
     return 0
 
 

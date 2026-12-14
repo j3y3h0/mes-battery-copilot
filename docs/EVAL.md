@@ -1,0 +1,56 @@
+# 평가(EVAL)
+
+> 가상 공장·개인 프로젝트. 골든셋 질문, 문서, MES 값은 모두 가상이다.
+
+## 1. 무엇을 재나
+
+| 지표 | 정의 | 목표 |
+|---|---|---|
+| 검색 recall@5 | 기대 문서(`expect.sources`)가 있는 문항에서, 질문자 역할로 하이브리드 검색한 상위 5개 문서 안에 든 비율 | 높을수록 |
+| 도구 선택 정확도 | 실제로 부른 도구 집합 = 기대 도구 집합(순서·횟수 무관) | 높을수록 |
+| 필수 포함·금지어 충족률 | 답에 `must_include` 가 모두 있고 `must_not_include` 가 하나도 없음 | 높을수록 |
+| 거절 정확도 | refuse 문항: 도구를 부르지 않고 거절 문구가 있음 | 100 % |
+| **권한 누출** | 답의 근거 중 질문자 역할이 볼 수 없는 문서 수(front matter `acl_roles` 기준) | **0** (CI 에서 0 이 아니면 실패) |
+| 근거 검사 통과율 | 최종 답이 근거 검사(ADR-009)를 통과한 비율 | 100 % |
+| 대체 답 비율 | 모델 답을 버리고 근거만으로 만든 답을 낸 비율 | 낮을수록 |
+| 지연 p50·p95 | 문항 하나의 에이전트 실행 시간(최근접 순위 백분위수) | 환경마다 다름 |
+
+- 골든셋: [`eval/golden.yaml`](../eval/golden.yaml) 30문항 — document 10, data 8, mixed 6, refuse 3, permission 3.
+- 기대값은 "이상적인 에이전트라면"을 기준으로 정했다. 데모 모델에 맞춰 고치지 않는다.
+
+## 2. 실행
+
+```sh
+docker compose --profile dev up -d db
+COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot uv run alembic upgrade head
+COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot uv run python -m copilot.cli eval --profile fake --out eval/results/latest
+```
+
+- 실행할 때마다 `corpus/` 를 먼저 적재한다(멱등).
+- 결과: `report.md`(지표·분류별·틀린 문항), `summary.json`, `results.jsonl`(문항별 답·도구·검색 결과).
+- 리포트 맨 위 "측정 환경"에 프로필·모델·임베딩 모델·프롬프트 버전·커밋·실행 시각이 남는다.
+
+## 3. fake 점수 ≠ 모델 점수
+
+`fake` 프로필의 LLM 은 `demo-rules`(키워드로 도구를 고르고 근거를 그대로 옮기는 규칙)다. 이 점수는 **파이프라인 검사와 비교용 기준선**이지 모델 성능이 아니다. 임베딩도 `fake-hash-v1`(단어 해시)이라 검색 recall 도 실제 임베딩과 다르다.
+
+현재 기준선: [`eval/results/baseline-demo-rules/report.md`](../eval/results/baseline-demo-rules/report.md). 규칙 기준선의 약점이 그대로 보인다:
+
+- `CHG_CONTACT_NG` 의 `NG` 를 불량 질문으로 오인해 MES 도구를 더 부른다(Q001, Q010).
+- 질문에 "승인해"가 들어가면 조회 질문도 거절한다(Q023).
+- "반복해서 멈춘" 처럼 키워드에 없는 표현은 놓친다(Q018).
+
+## 4. 실제 모델로 재기
+
+```sh
+cp .env.example .env   # COPILOT_CLOUD_BASE_URL·COPILOT_CLOUD_API_KEY·COPILOT_CLOUD_MODEL·COPILOT_EMBED_* 채우기
+uv run python -m copilot.cli eval --profile cloud --out eval/results/cloud-<모델>-<날짜>
+```
+
+- 임베딩 모델이 바뀌면 적재가 자동으로 다시 된다(내용 해시 + 임베딩 모델 기준). 차원이 1024 가 아니면 `COPILOT_EMBED_DIM` 과 마이그레이션을 함께 바꾼다.
+- 클라우드 → 사내(onprem·ollama) 전환은 같은 골든셋으로 두 번 재서 지표를 나란히 비교한 뒤 결정한다([DEPLOY.md](DEPLOY.md)).
+
+## 5. 숫자를 README·발표로 옮길 때
+
+- 출처를 붙인다: "실측(`eval/results/<폴더>/report.md`, 커밋 abc1234, 모델 X)". `demo-rules` 점수는 "규칙 기준선"이라고 적는다.
+- 리포트에 없는 숫자는 쓰지 않는다. 골든셋이 30문항이라 1문항이 3.3 %p 다 — 작은 차이를 개선이라고 부르지 않는다.

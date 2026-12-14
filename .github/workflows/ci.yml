@@ -40,3 +40,5 @@ jobs:
       - run: uv sync --locked
       - run: uv run alembic upgrade head
       - run: uv run pytest -m integration
+      # 평가 파이프라인 스모크: 데모 모델(fake)로 골든셋 30문항, 권한 누출이 있으면 실패
+      - run: uv run python -m copilot.cli eval --profile fake --out eval/results/ci --fail-on-leak

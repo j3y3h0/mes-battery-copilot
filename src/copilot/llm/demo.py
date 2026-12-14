@@ -64,18 +64,31 @@ def _plan(question: str, tools: set[str]) -> list[ToolCall]:
     return calls
 
 
-def _compose(messages: Sequence[ChatMessage], limit: int = 4) -> str:
-    lines: list[str] = []
+def _blocks(messages: Sequence[ChatMessage]) -> list[tuple[str, str]]:
+    """도구 결과에서 (근거 ID, 본문) 묶음을 뽑는다. 본문은 다음 [ID] 줄 전까지 이어진다."""
+    blocks: list[tuple[str, list[str]]] = []
     for message in messages:
         if message.role != "tool" or not message.content:
             continue
         for raw in message.content.splitlines():
-            if match := _EVIDENCE_LINE.match(raw.strip()):
-                text = re.sub(r"(?<!\d)[.!?。](?=\s)", ";", match[2].strip())
-                lines.append(f"- {text} [근거: {match[1]}]")
+            line = raw.strip()
+            if match := _EVIDENCE_LINE.match(line):
+                blocks.append((match[1], [match[2]]))
+            elif blocks and line and not line.startswith("주의:"):
+                blocks[-1][1].append(line)
+    return [(eid, " ".join(parts)) for eid, parts in blocks]
+
+
+def _compose(messages: Sequence[ChatMessage], limit: int = 4, chars: int = 260) -> str:
+    lines: list[str] = []
+    for eid, text in _blocks(messages)[:limit]:
+        if len(text) > chars:  # 숫자 중간에서 자르지 않게 공백에서 자른다
+            text = text[: text.rfind(" ", 0, chars)] + " …"
+        text = re.sub(r"(?<!\d)[.!?。](?=\s)", ";", text)
+        lines.append(f"- {text} [근거: {eid}]")
     if not lines:
         return "볼 수 있는 자료에서 관련 근거를 찾지 못했습니다."
-    return "\n".join(["(데모 모델: 도구 결과의 근거를 그대로 정리했습니다)", *lines[:limit]])
+    return "\n".join(["(데모 모델: 도구 결과의 근거를 그대로 정리했습니다)", *lines])
 
 
 class DemoRulesLLM:

@@ -105,7 +105,7 @@ class HybridRetriever:
                 Document.acl_roles.overlap(array(list(roles))),  # 두 번째 방어선
             )
         )
-        found = {str(chunk.id): (chunk, doc) for chunk, doc in rows.tuples()}
+        found = {str(chunk.id): (chunk, doc) for chunk, doc in rows}
         hits = []
         for cid, score in merged:
             if cid not in found:
