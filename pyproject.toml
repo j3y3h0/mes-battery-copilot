@@ -6,7 +6,15 @@ build-backend = "hatchling.build"
 name = "mes-battery-copilot"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["fastapi", "uvicorn[standard]", "pydantic", "pydantic-settings", "pyyaml", "httpx"]
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "pyyaml",
+    "httpx<0.29",
+    "openai>=1.70,<2",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/copilot"]

@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, Response
 from copilot.api.health import router
 from copilot.clock import SystemClock
 from copilot.config import Settings, get_settings
+from copilot.llm.factory import build_llm_client, load_profile
 from copilot.logging import configure_logging, request_id
 
 
@@ -19,7 +20,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_logging(config.log_level)
         app.state.settings = config
         app.state.clock = SystemClock()
-        yield
+        profile = load_profile(config.providers_file, config.llm_profile)
+        app.state.llm = client = build_llm_client(profile)
+        try:
+            yield
+        finally:
+            await client.close()
 
     app = FastAPI(lifespan=lifespan)
     app.include_router(router)

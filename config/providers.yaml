@@ -1,0 +1,46 @@
+profiles:
+  fake:
+    llm: {kind: fake}
+    embedding: {kind: fake, dim: 1024}
+  cloud:
+    llm:
+      kind: openai_compat
+      base_url: "${COPILOT_CLOUD_BASE_URL}"
+      api_key: "${COPILOT_CLOUD_API_KEY}"
+      model: "${COPILOT_CLOUD_MODEL}"
+      timeout_s: 60
+      tool_call_fallback: false
+    embedding:
+      kind: openai_compat
+      base_url: "${COPILOT_EMBED_BASE_URL}"
+      api_key: "${COPILOT_EMBED_API_KEY}"
+      model: "${COPILOT_EMBED_MODEL}"
+      dim: 1024
+  onprem:
+    llm:
+      kind: openai_compat
+      base_url: "http://vllm:8000/v1"
+      api_key: "unused"
+      model: "${COPILOT_ONPREM_MODEL}"
+      timeout_s: 120
+      tool_call_fallback: true
+    embedding:
+      kind: openai_compat
+      base_url: "http://embed:80/v1"
+      api_key: "unused"
+      model: "${COPILOT_EMBED_MODEL}"
+      dim: 1024
+  ollama:
+    llm:
+      kind: openai_compat
+      base_url: "http://localhost:11434/v1"
+      api_key: "unused"
+      model: "${COPILOT_OLLAMA_MODEL}"
+      timeout_s: 180
+      tool_call_fallback: true
+    embedding:
+      kind: openai_compat
+      base_url: "http://localhost:11434/v1"
+      api_key: "unused"
+      model: "${COPILOT_EMBED_MODEL}"
+      dim: 1024

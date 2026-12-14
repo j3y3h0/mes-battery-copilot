@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 
 from copilot import __version__
 
@@ -11,5 +11,8 @@ async def health() -> dict[str, str]:
 
 
 @router.get("/readyz")
-async def ready() -> dict[str, object]:
-    return {"status": "ok", "checks": {}}
+async def ready(request: Request, response: Response) -> dict[str, object]:
+    ok = await request.app.state.llm.health()
+    if not ok:
+        response.status_code = 503
+    return {"status": "ok" if ok else "unavailable", "checks": {"llm": ok}}
