@@ -40,6 +40,7 @@ curl -s -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'con
 | [docs/SIZING.md](docs/SIZING.md) | GPU 사이징 계산식과 실측 칸 |
 | [PROGRESS.md](PROGRESS.md) | 단계별 진행, 사람이 할 일, 다음 할 일 |
 | [corpus/README.md](corpus/README.md) | 가상 사내 문서와 접근 역할 |
+| [CODEX_TASKS_2.md](CODEX_TASKS_2.md) | 골격 이후 작업 지시서(N-1~N-11) |
 
 ## 개발
 

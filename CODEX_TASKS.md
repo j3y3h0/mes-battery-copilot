@@ -48,6 +48,8 @@ CODEX_TASKS.md 의 "S-2" 를 하다가 끊겼다. git status 와 git diff --stat
 | S-10 | compose 프로필(onprem·demo), 배포·사이징 문서 | 작음 | S-8 | — |
 | S-11 | 문서 정리(README, ARCHITECTURE, ADR 점검) | 작음 | 전부 | — |
 
+> **상태(2026-12-14)**: S-0~S-11 모두 끝났다(자세한 내용은 [PROGRESS.md](PROGRESS.md)). 다음 단계는 [CODEX_TASKS_2.md](CODEX_TASKS_2.md).
+
 - **크기 '작음'**: 한 스레드에 여유 있게 끝남. **'중간'**: 한 스레드에 빠듯할 수 있음 → 끊기면 0-2 로 이어 간다.
 - 사용량이 정말 부족하면 S-10·S-11 은 나중에 하거나 사람이 직접 해도 된다. S-0~S-9 가 골격의 핵심이다.
 - 실제 LLM·GPU 는 이 골격 단계 어디에서도 **필요 없다.** 전부 Fake 로 돌아가야 한다. 실제 모델 연결은 골격이 끝난 뒤 사람이 `.env` 로 한다.
@@ -624,4 +626,4 @@ mes-battery-copilot/
 
 - 실제 모델 연결과 평가는 사람이 `.env` 를 채우고 `eval --profile cloud` 로 시작한다.
 - 파인튜닝(LoRA)은 GPU 가 필요하므로 이 저장소의 `training/` 에 스크립트만 두고, 실행은 외부 GPU 환경에서 한다. 서빙 코드와 섞지 않는다.
-- 이 다음 작업 지시서는 골격이 끝난 뒤 `CODEX_TASKS_2.md` 로 따로 쓴다.
+- 이 다음 작업 지시서는 [CODEX_TASKS_2.md](CODEX_TASKS_2.md) 에 있다.

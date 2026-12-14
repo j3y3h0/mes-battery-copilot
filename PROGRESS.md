@@ -16,7 +16,7 @@
 | S-8 | `/v1/chat`(JSON·SSE), JWT 역할 인증(만료는 앱 시계), 개발용 토큰 라우트(prod 에서 제거), 감사 로그(DB·메모리), `/v1/audit`(admin), `fake` 프로필용 규칙 기반 데모 모델 | ADR-010. 운영 서명 키 32자 이상 강제. 질문 2000자·대화 기록 20개·user/assistant 만 |
 | S-9 | 골든셋 30문항, 평가 하네스(recall@5·도구 정확도·포함 충족·거절·권한 누출·가드·대체 답·p50/p95), `eval` CLI, 규칙 기준선 리포트 커밋, CI 스모크(누출 시 실패) | `docs/EVAL.md`. demo-rules 기준선: 도구 80.0 %, 포함 80.0 %, 누출 0(가상·규칙 기준선, 모델 성능 아님) |
 | S-10 | Dockerfile(멀티스테이지·비루트·헬스체크), entrypoint(마이그레이션→적재→API), compose 프로필 dev·onprem(vLLM·TEI)·demo(Ollama), `${VAR:-기본값}` 프로필 치환, DEPLOY·SIZING 문서, CI docker 잡 | ADR-011. 로컬에서 이미지 빌드·컨테이너 healthy·readyz 확인. onprem 은 GPU 가 없어 문법만 검사 |
-| S-11 | `docs/ARCHITECTURE.md`(구성도·순서도·모듈 책임·Protocol 경계), README 첫 화면, ADR 001~011 코드 경로 점검, 문서 링크·ADR 검사 테스트 | 골격(S-0~S-11) 완료. 다음 작업 지시서는 `CODEX_TASKS_2.md` |
+| S-11 | `docs/ARCHITECTURE.md`(구성도·순서도·모듈 책임·Protocol 경계), README 첫 화면, ADR 001~011 코드 경로 점검, 문서 링크·ADR 검사 테스트 | 골격(S-0~S-11) 완료. 다음 작업 지시서는 [CODEX_TASKS_2.md](CODEX_TASKS_2.md) |
 
 ## 사람이 할 일
 
@@ -26,7 +26,7 @@
 
 ## 다음 할 일
 
-골격 이후 순서. 위에서부터 한다.
+골격 이후 순서. 위에서부터 한다. 단계별 지시(Codex 단계와 사람 단계 구분)는 [CODEX_TASKS_2.md](CODEX_TASKS_2.md).
 
 | 순서 | 할 일 | 왜 | 완료 기준 |
 |---|---|---|---|
