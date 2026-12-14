@@ -11,7 +11,8 @@
 | S-3 | pgvector compose, SQLAlchemy 모델, Alembic 0001, CI integration 잡 | 임베딩 차원은 `COPILOT_EMBED_DIM` 하나(기본 1024) |
 | S-4 | 임베딩 클라이언트(OpenAI 호환·Fake), 가상 문서 8개, 청킹, 멱등 적재 CLI | ADR-006. 내용 해시 또는 임베딩 모델이 바뀐 문서만 다시 적재. 문서 ID·알람 코드는 MES PLC_MAP 과 맞춤 |
 | S-5 | 하이브리드 검색(pgvector + Kiwi BM25 + RRF), 문서 권한 필터(SQL + 결과 로드 2중), `search` CLI | ADR-007. 코드 질의어 3배 가중. 하이브리드 vs 벡터 단독 비교는 실제 임베딩으로 S-9 에서 측정(Fake 로는 의미 없음) |
+| S-6 | 도구 레지스트리(조회 전용만, JSON Schema 인자 검증, 예외 대신 실패 결과), 숫자 추출 공용 함수, 문서 검색 도구, MES MCP 어댑터 + 가짜 MES 도구 6개 | ADR-008. MCP Python SDK 2.x(`mcp.Client`) 사용. 근거 ID: `doc:<청크 8자>`, `mes:<도구>#<문장 번호>` |
 
 ## 사람이 할 일
 
-- 없음
+- 실제 MES 연결 시험: MES 저장소에서 API 를 띄우고 읽기 전용 토큰을 받은 뒤 `COPILOT_MES_MCP_ENABLED=true`, `COPILOT_MES_MCP_ARGS='["run","--project","<MES 경로>/src/backend/Mes.Mcp"]'`, `MES_API_URL`, `MES_MCP_TOKEN` 을 넣고 서버를 띄워 도구 6개가 등록되는지 본다.

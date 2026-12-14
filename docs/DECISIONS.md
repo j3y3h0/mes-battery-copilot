@@ -56,3 +56,11 @@
 - 대안: Postgres `pg_bigm`·`pgroonga` 확장(사내 DB 에 확장 설치 승인이 필요), 형태소 없는 공백 분리(조사 때문에 재현율이 낮다).
 - 결과: 청크가 수십만 개를 넘으면 메모리 BM25 를 DB 쪽 검색으로 옮겨야 한다. 하이브리드가 벡터 단독보다 나은지는 Fake 임베딩(단어 해시라 코드를 이미 잘 맞춤)으로는 판단할 수 없어, 실제 임베딩 모델로 S-9 평가에서 측정한다.
 - 코드: `src/copilot/rag/tokenize.py`, `keyword.py`, `vector.py`, `hybrid.py`
+
+## ADR-008 · MES 는 조회 전용 MCP 경계로만 본다
+
+- 맥락: MES DB 를 직접 읽으면 MES 의 인증·권한·감사·조회 기간 제한을 우회하고, 숫자를 이 서비스가 다시 계산하게 된다.
+- 결정: MES 는 MES 저장소의 `Mes.Mcp`(stdio, 읽기 전용 토큰) 도구로만 조회한다. 도구 목록과 인자 스키마는 `list_tools` 결과를 그대로 쓰고, `readOnlyHint` 가 참인 도구만 등록한다(레지스트리도 `read_only` 가 아니면 거부). MES 응답의 문장·근거(`McpAnswer`)를 `Evidence` 로 옮기며 숫자를 새로 만들지 않는다. 개발·CI 는 같은 응답 형식의 가짜 도구 6개를 쓴다(`COPILOT_MES_MCP_ENABLED=false`).
+- 대안: MES DB 읽기 전용 계정, MES REST API 직접 호출.
+- 결과: MES 쪽 권한·감사가 그대로 적용되고 두 저장소는 프로토콜로만 묶인다. 실제 MES 연결 시험은 사람이 MES 를 띄워 한다(PROGRESS "사람이 할 일").
+- 코드: `src/copilot/tools/mes_mcp.py`, `src/copilot/tools/base.py`
