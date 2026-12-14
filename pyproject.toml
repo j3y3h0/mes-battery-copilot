@@ -39,6 +39,10 @@ select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF"]
 # 공정 문서·지표에 쓰는 기호(곱셈, 시그마, 온도, 저항)
 allowed-confusables = ["×", "σ", "℃", "Ω"]
 
+[tool.ruff.lint.per-file-ignores]
+# 프롬프트는 문장 단위로 읽히게 줄을 나누지 않는다
+"src/copilot/agent/prompts.py" = ["E501"]
+
 [tool.ruff.format]
 exclude = ["CODEX_TASKS.md"]
 
