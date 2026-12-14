@@ -9,8 +9,8 @@
 - model: `demo-rules`
 - embed_model: `fake-hash-v1`
 - prompt_version: `v1`
-- commit: `3405941`
-- run_at: `2026-12-14T15:32:39+00:00`
+- commit: `9cef25c`
+- run_at: `2026-12-14T15:33:06+00:00`
 - golden_items: `30`
 
 ## 지표
@@ -25,7 +25,7 @@
 | **권한 누출(0 이어야 함)** | 0 |
 | 근거 검사 통과율 | 100.0% |
 | 대체 답 비율 | 0.0% |
-| 지연 p50 / p95 | 8 ms / 10 ms |
+| 지연 p50 / p95 | 8 ms / 12 ms |
 | 실행 오류 | 0 |
 
 ## 분류별

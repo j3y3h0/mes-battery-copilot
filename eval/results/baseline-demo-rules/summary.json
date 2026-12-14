@@ -4,8 +4,8 @@
     "model": "demo-rules",
     "embed_model": "fake-hash-v1",
     "prompt_version": "v1",
-    "commit": "3405941",
-    "run_at": "2026-12-14T15:32:39+00:00",
+    "commit": "9cef25c",
+    "run_at": "2026-12-14T15:33:06+00:00",
     "golden_items": "30"
   },
   "n": 30,
@@ -16,8 +16,8 @@
   "permission_leaks": 0,
   "guard_pass_rate": 1.0,
   "fallback_rate": 0.0,
-  "p50_ms": 7.505352999942261,
-  "p95_ms": 9.923201999981757,
+  "p50_ms": 8.453256999928271,
+  "p95_ms": 11.928088999866304,
   "errors": 0,
   "by_category": {
     "data": {
