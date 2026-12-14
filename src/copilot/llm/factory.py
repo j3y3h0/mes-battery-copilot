@@ -1,6 +1,6 @@
 import os
+import re
 from pathlib import Path
-from string import Template
 from typing import Literal
 
 import yaml
@@ -39,6 +39,23 @@ class ProviderProfile(BaseModel):
     embedding: FakeEmbed | RemoteEmbed
 
 
+_VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
+
+
+def substitute(value: str, env: dict[str, str]) -> str:
+    """`${VAR}` 와 `${VAR:-기본값}` 을 바꾼다. 값이 없고 기본값도 없으면 어떤 변수인지 말하는 오류."""
+
+    def repl(match: re.Match[str]) -> str:
+        name, default = match[1], match[2]
+        if env.get(name):
+            return env[name]
+        if default is not None:
+            return default
+        raise ValueError(f"환경변수 누락: {name}")
+
+    return _VAR.sub(repl, value)
+
+
 def load_profile(path: Path, name: str) -> ProviderProfile:
     profiles = yaml.safe_load(path.read_text(encoding="utf-8"))["profiles"]
     if name not in profiles:
@@ -49,10 +66,7 @@ def load_profile(path: Path, name: str) -> ProviderProfile:
     for section in selected.values():
         for key, value in section.items():
             if isinstance(value, str):
-                try:
-                    section[key] = Template(value).substitute(values)
-                except KeyError as exc:
-                    raise ValueError(f"환경변수 누락: {exc.args[0]}") from exc
+                section[key] = substitute(value, values)
     return ProviderProfile.model_validate(selected)
 
 

@@ -90,3 +90,12 @@ async def test_fake() -> None:
     assert (await client.chat([])).content == "하나"
     assert "".join([item async for item in client.stream([])]) == "둘"
     assert client.calls == [[], []]
+
+
+def test_substitute_defaults() -> None:
+    from copilot.llm.factory import substitute
+
+    assert substitute("${A:-http://x}/v1", {}) == "http://x/v1"
+    assert substitute("${A:-http://x}", {"A": "http://y"}) == "http://y"
+    with pytest.raises(ValueError, match="환경변수 누락: B"):
+        substitute("${B}", {})

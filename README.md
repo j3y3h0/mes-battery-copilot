@@ -72,3 +72,11 @@ curl -sN -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'co
 - SSE 이벤트: `tool_start` → `tool_end` → `token`… → `done`(위 응답 전체). 오류는 `error`.
 - 역할: `operator`, `supervisor`, `quality`, `admin`. 8D 보고서는 `quality`·`admin` 만 검색된다. `GET /v1/audit` 는 `admin` 만.
 - `/v1/dev/token` 은 `COPILOT_ENV=prod` 에서 라우트가 없다.
+
+## 컨테이너로 실행(S-10)
+
+```sh
+docker compose --profile dev up --build
+```
+
+마이그레이션 → 문서 적재 → API 순으로 뜬다. 사내 GPU 서버(`onprem`: vLLM + 임베딩 서버)와 노트북 시연(`demo`: Ollama) 프로필, 클라우드→사내 전환 체크리스트, 폐쇄망 반입 절차는 [docs/DEPLOY.md](docs/DEPLOY.md), GPU 사이징 틀은 [docs/SIZING.md](docs/SIZING.md).

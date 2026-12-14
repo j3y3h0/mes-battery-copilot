@@ -80,3 +80,11 @@
 - 대안: 검색 후 프롬프트로 필터링 지시, 역할별 인덱스 분리(문서가 여러 역할에 걸치면 중복).
 - 결과: 권한 누출은 평가(S-9)에서 0 이어야 하는 지표로 본다. 다음 단계: MES 가 발급한 JWT 를 그대로 받도록 검증 키·클레임을 맞춘다.
 - 코드: `src/copilot/api/auth.py`, `src/copilot/rag/vector.py`, `src/copilot/rag/hybrid.py`, `src/copilot/audit.py`
+
+## ADR-011 · 배포 프로필 3종과 전환 절차
+
+- 맥락: 같은 코드가 개발(실제 모델 없음), 사내 GPU 서버(폐쇄망), 노트북 시연에서 돌아야 한다.
+- 결정: compose 프로필 `dev`·`onprem`·`demo` 와 LLM 프로필 `fake`·`cloud`·`onprem`·`ollama` 를 분리한다. 프로필 값은 `${VAR:-기본값}` 으로 바꿀 수 있게 하고, 앱 이미지는 시작 시 마이그레이션·멱등 적재 후 API 를 띄운다. 모델 서버(vLLM)·임베딩 서버(TEI)는 가중치를 로컬 볼륨에서 읽고 `HF_HUB_OFFLINE=1` 로 둔다. 클라우드→사내 전환은 같은 골든셋 평가 두 번으로 판단한다(`docs/DEPLOY.md` 2절).
+- 대안: 쿠버네티스 매니페스트(개인 포트폴리오 범위를 넘음), 모델 서버를 앱 안에 내장(ADR-002 와 충돌, 이미지가 무거워짐).
+- 결과: CI 는 `dev` 프로필만 실제로 띄우고 나머지는 문법만 검사한다. GPU 구성은 `docs/SIZING.md` 의 틀을 실측으로 채워야 한다.
+- 코드: `Dockerfile`, `docker-compose.yml`, `scripts/entrypoint.sh`, `config/providers.yaml`
