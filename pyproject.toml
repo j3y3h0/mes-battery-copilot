@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mes-battery-copilot"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["fastapi", "uvicorn[standard]", "pydantic", "pydantic-settings", "pyyaml", "httpx"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/copilot"]
+
+[dependency-groups]
+dev = ["ruff", "pyright", "pytest", "pytest-asyncio", "respx"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF"]
+
+[tool.ruff.format]
+exclude = ["CODEX_TASKS.md"]
+
+[tool.pyright]
+typeCheckingMode = "standard"
+include = ["src", "tests"]
+pythonVersion = "3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = ["integration: DB·Docker가 필요한 테스트"]
