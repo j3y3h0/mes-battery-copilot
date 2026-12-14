@@ -241,3 +241,9 @@ class _WriteTool:
 def test_write_tool_cannot_be_registered() -> None:
     with pytest.raises(ValueError, match="조회 전용"):
         registry([_WriteTool()])
+
+
+def test_heading_numbers_do_not_split_sentences() -> None:
+    evidence = [ev("doc:a", "SOP > 4. 품질 영향\n연속 2건이면 홀드 후보")]
+    assert check_answer("SOP > 4. 품질 영향: 연속 2건이면 홀드 후보 [근거: doc:a]", evidence).passed
+    assert "4. 품질" in fallback_answer(evidence)

@@ -64,7 +64,7 @@ def fallback_answer(evidence: Sequence[Evidence], limit: int = 5) -> str:
         if len(text) > FALLBACK_CHARS:  # 숫자 중간에서 자르지 않게 공백에서 자른다
             text = text[: text.rfind(" ", 0, FALLBACK_CHARS)] + " …"
         # 한 줄 = 한 문장이 되도록 문장 끝 표시를 바꿔 인용이 줄 전체에 걸리게 한다.
-        text = re.sub(r"[.!?。](?=\s)", ";", text)
+        text = re.sub(r"(?<!\d)[.!?。](?=\s)", ";", text)
         lines.append(f"- {text} [근거: {item.id}]")
     return "\n".join(lines)
 

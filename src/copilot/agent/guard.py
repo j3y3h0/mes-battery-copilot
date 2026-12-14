@@ -21,7 +21,8 @@ _IGNORED = [
     re.compile(r"^\s*(?:[-*]\s*)?\d+[.)](?=\s|$)", re.M),
 ]
 _LIST_MARKER = re.compile(r"(?:[-*]\s*)?\d+[.)]")
-_SENTENCE_END = re.compile(r"(?<=[.!?。])\s+|\n+")
+# "4. 품질 영향" 처럼 숫자 바로 뒤 마침표에서는 문장을 나누지 않는다(제목 번호·목록 번호).
+_SENTENCE_END = re.compile(r"(?<=\D[.!?。])\s+|\n+")
 
 
 class GuardResult(BaseModel):

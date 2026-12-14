@@ -6,7 +6,11 @@ from uuid import uuid4
 from fastapi import FastAPI, Request, Response
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from copilot.agent.loop import Agent
+from copilot.api.auth import dev_router
+from copilot.api.chat import router as chat_router
 from copilot.api.health import router
+from copilot.audit import DbAuditSink
 from copilot.clock import SystemClock
 from copilot.config import Settings, get_settings
 from copilot.db.session import create_engine
@@ -38,6 +42,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for tool in await mes_tools(config, stack):
                 registry.register(tool)
             app.state.tools = registry
+            app.state.agent = Agent(client, registry, app.state.clock, config.max_agent_steps)
+            app.state.audit = DbAuditSink(sessions)
             try:
                 yield
             finally:
@@ -47,6 +53,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.include_router(router)
+    app.include_router(chat_router)
+    if config.env != "prod":
+        app.include_router(dev_router)
 
     @app.middleware("http")
     async def trace(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:

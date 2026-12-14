@@ -23,6 +23,7 @@ dependencies = [
     "rank-bm25>=0.2.2",
     "mcp>=2.3.0",
     "jsonschema>=4.26.0",
+    "pyjwt>=2.15.1",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -55,4 +56,5 @@ pythonVersion = "3.12"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = ["integration: DB·Docker가 필요한 테스트"]

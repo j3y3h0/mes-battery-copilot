@@ -47,3 +47,28 @@ COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot
 ```sh
 COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot uv run python -m copilot.cli search "CHG_CONTACT_NG 알람 뜨면 뭐부터 확인해?" --role operator
 ```
+
+## 채팅 API(S-8)
+
+`COPILOT_LLM_PROFILE=fake` 이면 규칙 기반 데모 모델(`demo-rules`)이 키워드로 도구를 고르고 근거를 그대로 옮겨 답한다. 실제 모델 없이 API·SSE·감사 로그를 끝까지 볼 수 있다(데모 모델의 답 품질은 의미 없다).
+
+```sh
+COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot uv run uvicorn copilot.main:create_app --factory --port 8000
+```
+
+```sh
+TOKEN=$(curl -s -X POST localhost:8000/v1/dev/token -H 'content-type: application/json' -d '{"user_id":"sv.choi","roles":["supervisor"]}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+```
+
+```sh
+curl -s -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"question":"어제 NG 왜 급증했어? 조치는?"}'
+```
+
+```sh
+curl -sN -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"question":"OEE 알려줘","stream":true}'
+```
+
+- 응답: `answer`, `evidence`(근거 ID·출처·본문), `tool_calls`, `guard`(근거 검사 결과), `fallback_used`, `model`, `prompt_version`, `request_id`.
+- SSE 이벤트: `tool_start` → `tool_end` → `token`… → `done`(위 응답 전체). 오류는 `error`.
+- 역할: `operator`, `supervisor`, `quality`, `admin`. 8D 보고서는 `quality`·`admin` 만 검색된다. `GET /v1/audit` 는 `admin` 만.
+- `/v1/dev/token` 은 `COPILOT_ENV=prod` 에서 라우트가 없다.

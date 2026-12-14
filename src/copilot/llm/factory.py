@@ -8,8 +8,8 @@ from dotenv import dotenv_values
 from pydantic import BaseModel, Field, SecretStr
 
 from copilot.llm.base import LLMClient
+from copilot.llm.demo import DemoRulesLLM
 from copilot.llm.embedding import EmbeddingClient, FakeEmbeddingClient, OpenAICompatEmbeddingClient
-from copilot.llm.fake import FakeLLMClient
 from copilot.llm.openai_compat import OpenAICompatClient
 
 
@@ -59,7 +59,7 @@ def load_profile(path: Path, name: str) -> ProviderProfile:
 def build_llm_client(profile: ProviderProfile) -> LLMClient:
     p = profile.llm
     if isinstance(p, FakeProvider):
-        return FakeLLMClient([])
+        return DemoRulesLLM()
     return OpenAICompatClient(
         p.base_url, p.api_key.get_secret_value(), p.model, p.timeout_s, p.tool_call_fallback
     )
