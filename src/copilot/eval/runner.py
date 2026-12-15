@@ -104,7 +104,7 @@ def summarize(results: list[ItemResult]) -> Summary:
     )
 
 
-def _git_commit() -> str:
+def git_commit() -> str:
     try:
         out = subprocess.run(
             ["git", "describe", "--always", "--dirty"], capture_output=True, text=True, check=True
@@ -214,7 +214,7 @@ async def run_eval(
         "model": _model_name(llm),
         "embed_model": embedder.model,
         "prompt_version": PROMPT_VERSION,
-        "commit": _git_commit(),
+        "commit": git_commit(),
         "run_at": clock.now().isoformat(timespec="seconds"),
         "golden_items": str(len(items)),
     }

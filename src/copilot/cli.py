@@ -13,6 +13,7 @@ from copilot.config import Settings
 from copilot.db.session import create_engine, run_db
 from copilot.eval.golden import load_golden
 from copilot.eval.runner import run_eval, write_outputs
+from copilot.eval.search import MODES, evaluate_search, write_search_report
 from copilot.llm.factory import build_embedding_client, load_profile
 from copilot.rag.hybrid import HybridRetriever
 from copilot.rag.ingest import ingest_corpus
@@ -72,6 +73,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     ev.add_argument("--profile", help="LLM 프로필(기본: COPILOT_LLM_PROFILE)")
     ev.add_argument("--out", type=Path, default=Path("eval/results/latest"))
     ev.add_argument("--fail-on-leak", action="store_true", help="권한 누출이 있으면 종료 코드 1")
+    search_eval = sub.add_parser("eval-search", help="기대 문서가 있는 문항으로 검색 방식별 평가")
+    search_eval.add_argument("--mode", choices=MODES, help="생략하면 세 방식을 모두 평가")
+    search_eval.add_argument("--golden", type=Path, default=Path("eval/golden.yaml"))
+    search_eval.add_argument("--corpus", type=Path, default=Path("corpus"))
+    search_eval.add_argument("--profile", help="임베딩 설정을 읽을 프로필")
+    search_eval.add_argument("--out", type=Path, default=Path("eval/results/latest"))
     args = parser.parse_args(argv)
     settings = Settings()
     if args.command == "ingest":
@@ -80,6 +87,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "search":
         hits = run_db(_search(settings, args.query, args.role, args.top_k, args.mode))
         print(json.dumps(hits, ensure_ascii=False, indent=2))
+    elif args.command == "eval-search":
+        if args.profile:
+            settings = settings.model_copy(update={"llm_profile": args.profile})
+        items = load_golden(args.golden, args.corpus)
+        modes = (args.mode,) if args.mode else MODES
+        search_report = run_db(evaluate_search(settings, items, args.corpus, modes))
+        print(write_search_report(args.out, search_report), end="")
     elif args.command == "eval":
         if args.profile:
             settings = settings.model_copy(update={"llm_profile": args.profile})

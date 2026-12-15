@@ -70,3 +70,13 @@ uv run python -m copilot.cli eval --profile cloud --out eval/results/cloud-<모�
 
 - 출처를 붙인다: "실측(`eval/results/<폴더>/report.md`, 커밋 abc1234, 모델 X)". `demo-rules` 점수는 "규칙 기준선"이라고 적는다.
 - 리포트에 없는 숫자는 쓰지 않는다. v2 전체 집계에서는 한 문항이 1%p, 거절 10문항 집계에서는 10%p를 차지한다. 비교할 때는 같은 문항과 프로필을 사용한다.
+
+## 6. 검색 방식만 비교하기
+
+```sh
+uv run python -m copilot.cli eval-search --profile fake --out eval/results/latest
+```
+
+기대 문서가 지정된 질문만 골라 같은 질문·역할로 하이브리드, 벡터, 키워드 검색을 각각 실행한다. 단일 방식은 `--mode vector`처럼 지정한다. 청크 순위를 유지하며, 상위 1개와 5개 청크에 포함된 기대 문서의 비율을 구한다. MRR@10은 처음으로 기대 문서가 나온 청크 순위의 역수를 평균한다. 상위 10개에 기대 문서가 없으면 해당 문항은 0점이다.
+
+`search.md`와 `search.json`에 커밋, 임베딩 모델, 청킹 전략, 대상 문항 수가 남는다. 기본 fake 프로필은 실행 검증용이다. 실제 임베딩을 비교할 때는 별도 평가 DB를 사용한다. 문서 적재 시 선택한 임베딩 모델로 인덱스가 갱신된다.

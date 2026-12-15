@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from copilot.eval.golden import load_golden
-from copilot.eval.metrics import includes_ok, is_refusal, mean, percentile, recall_at_k, tools_match
+from copilot.eval.metrics import includes_ok, is_refusal, mean, mrr_at_k, percentile, recall_at_k, tools_match
 from copilot.eval.runner import ItemResult, corpus_acl, render_report, summarize
 
 
@@ -76,3 +76,10 @@ def test_summary_and_report() -> None:
     report = render_report(summary, results, {"model": "demo-rules", "profile": "fake"})
     assert "모델 성능이 아니다" in report
     assert "Q002" in report and "권한 누출" in report
+
+
+def test_mrr_uses_first_relevant_rank_within_cutoff() -> None:
+    assert mrr_at_k(["a", "b"], ["x", "x", "b", "a"], 4) == 1 / 3
+    assert mrr_at_k(["a"], ["x", "a"], 1) == 0
+    assert mrr_at_k(["a"], [], 10) == 0
+    assert mrr_at_k([], ["a"], 10) is None

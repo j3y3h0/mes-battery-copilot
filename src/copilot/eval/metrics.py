@@ -38,3 +38,13 @@ def percentile(values: Sequence[float], q: float) -> float:
 def mean(values: Iterable[float | None]) -> float | None:
     kept = [v for v in values if v is not None]
     return sum(kept) / len(kept) if kept else None
+
+
+def mrr_at_k(expected: Sequence[str], retrieved: Sequence[str], k: int) -> float | None:
+    """문항별 첫 정답 순위의 역수. 이 값을 문항에 걸쳐 평균하면 MRR이다."""
+    if not expected:
+        return None
+    for rank, source in enumerate(retrieved[:k], start=1):
+        if source in expected:
+            return 1 / rank
+    return 0.0
