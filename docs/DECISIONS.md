@@ -145,3 +145,11 @@
 - 대안 — 실시간 Formation과 연결하면 시나리오와 시각에 따라 설비 값이 달라진다. 실제 API와 채팅 수치 대조는 Formation 통합 점검에서 수행한다.
 - 결과 — 로컬에서 동일 질문을 반복 평가할 수 있다. 하이브리드 검색과의 점수 차이에는 검색 방식과 규칙 변경이 함께 반영된다.
 - 코드: `src/copilot/cli.py`, `src/copilot/eval/runner.py`, `tests/unit/test_eval.py`
+
+## ADR-018 · MES 장애 시 응답 중단과 재연결
+
+- 맥락 — 도구 오류가 모델에 전달되면 조회 실패를 근거가 없는 정상 결과로 설명할 수 있다.
+- 결정 — 전송 실패는 `mes_unavailable`, MES 서비스 토큰의 401·403은 `mes_service_auth`로 보고한다. HTTP 503 또는 SSE error로 끝내고, 전송이 끊긴 뒤에는 다음 조회부터 새 연결에서 읽기 전용 표시를 다시 검사한다.
+- 대안 — 실패한 질문을 즉시 재전송하면 대기 시간이 늘고 사용자가 취소한 조회를 반복할 수 있다.
+- 결과 — 가상 수치로 대체하지 않는다. 공유 연결이 끊기면 재시작 전까지 조회마다 MCP 연결 비용이 든다. 서비스 토큰이 만료되면 운영자가 갱신한 뒤 서비스를 다시 시작한다.
+- 코드: `src/copilot/tools/mes_mcp.py`, `src/copilot/agent/loop.py`, `src/copilot/api/chat.py`

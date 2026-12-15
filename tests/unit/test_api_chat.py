@@ -255,3 +255,25 @@ def test_private_data_sse_refusal(client: TestClient) -> None:
     done = json.loads(response.text.strip().split("data: ")[-1])
     assert "개인정보" in done["answer"]
     assert done["tool_calls"] == done["evidence"] == []
+
+
+@pytest.mark.parametrize("code", ["mes_unavailable", "mes_service_auth"])
+def test_mes_failure_stops_answer_generation(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, code: str
+) -> None:
+    from copilot.tools.base import ToolResult
+
+    async def fail(*args: object) -> ToolResult:
+        return ToolResult.failure(code)
+
+    headers = token(client, "demo", "supervisor")
+    with monkeypatch.context() as patch:
+        patch.setattr(ToolRegistry, "run", fail)
+        body = {"question": "현재 OEE 알려줘"}
+        response = client.post("/v1/chat", json=body, headers=headers)
+        assert response.status_code == 503 and response.json()["detail"] == code
+        stream = client.post("/v1/chat", json={**body, "stream": True}, headers=headers).text
+        assert "event: error" in stream and code in stream
+        assert "event: done" not in stream and "event: token" not in stream
+    restored = client.post("/v1/chat", json=body, headers=headers)
+    assert restored.status_code == 200 and restored.json()["evidence"]

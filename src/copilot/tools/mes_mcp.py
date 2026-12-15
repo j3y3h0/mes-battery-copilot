@@ -6,6 +6,7 @@
 - CI·개발에는 .NET·MES 가 없으므로 같은 응답 형식의 가짜 도구(`fake_mes_tools`)가 기본이다.
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -46,10 +47,35 @@ def parse_mes_answer(tool: str, text: str) -> tuple[str, list[Evidence]]:
     return "\n".join(lines), evidence
 
 
+class MesConnection:
+    """정상 연결을 공유하고, 전송 실패 후에는 다음 요청부터 독립 연결로 조회한다."""
+
+    def __init__(self, server: StdioServerParameters | MCPServer, client: Client) -> None:
+        self.server = server
+        self.shared: Client | None = client
+
+    async def call(self, name: str, args: dict[str, Any]) -> mcp_types.CallToolResult:
+        if self.shared is not None:
+            try:
+                return await self.shared.call_tool(name, args)
+            except Exception:
+                # 다른 태스크가 연 연결을 여기서 닫지 않는다. 수명 종료는 앱의 스택이 담당한다.
+                self.shared = None
+                raise
+        async with Client(self.server, read_timeout_seconds=30, mode="legacy") as client:
+            listing = await client.list_tools()
+            if not any(
+                item.name == name and item.annotations and item.annotations.read_only_hint is True
+                for item in listing.tools
+            ):
+                raise RuntimeError("재연결된 서버에 읽기 전용 도구가 없습니다")
+            return await client.call_tool(name, args)
+
+
 class McpToolAdapter:
     """MCP 서버 도구 하나를 에이전트 도구로 감싼다."""
 
-    def __init__(self, client: Client, tool: mcp_types.Tool) -> None:
+    def __init__(self, client: MesConnection, tool: mcp_types.Tool) -> None:
         self.client = client
         self.remote_name = tool.name
         hint = tool.annotations.read_only_hint if tool.annotations else None
@@ -61,21 +87,34 @@ class McpToolAdapter:
         )
 
     async def run(self, args: dict[str, Any], ctx: ToolContext) -> ToolResult:
-        result = await self.client.call_tool(self.remote_name, args)
-        text = "\n".join(c.text for c in result.content if isinstance(c, mcp_types.TextContent))
-        if result.is_error:
-            return ToolResult.failure(text or "MES 도구 오류")
-        content, evidence = parse_mes_answer(self.remote_name, text)
-        return ToolResult(ok=True, content=content, evidence=evidence)
+        try:
+            async with asyncio.timeout(30):
+                result = await self.client.call(self.remote_name, args)
+            text = "\n".join(c.text for c in result.content if isinstance(c, mcp_types.TextContent))
+            if result.is_error:
+                if "MES API 401 " in text or "MES API 403 " in text:
+                    return ToolResult.failure("mes_service_auth")
+                if any(code in text for code in ("MES API 400 ", "MES API 404 ", "MES API 422 ")):
+                    return ToolResult.failure("MES 조회 대상 또는 입력 조건을 확인하세요")
+                return ToolResult.failure("mes_unavailable")
+            payload = json.loads(text)
+            if payload["tool"] != self.remote_name or not isinstance(payload["sentences"], list):
+                return ToolResult.failure("mes_unavailable")
+            content, evidence = parse_mes_answer(self.remote_name, text)
+            return ToolResult(ok=True, content=content, evidence=evidence)
+        except Exception as exc:
+            logger.warning("MES 조회 실패 %s (%s)", self.remote_name, type(exc).__name__)
+            return ToolResult.failure("mes_unavailable")
 
 
 async def connect_mcp_tools(stack: AsyncExitStack, server: StdioServerParameters | MCPServer) -> list[Tool]:
     """MCP 서버에 연결해 조회 전용 도구만 돌려준다. 연결은 stack 이 닫힐 때 정리된다."""
     client = await stack.enter_async_context(Client(server, read_timeout_seconds=30, mode="legacy"))
     listing = await client.list_tools()
+    connection = MesConnection(server, client)
     tools: list[Tool] = []
     for item in listing.tools:
-        adapter = McpToolAdapter(client, item)
+        adapter = McpToolAdapter(connection, item)
         if not adapter.read_only:
             logger.warning("readOnlyHint 가 없는 MCP 도구는 등록하지 않음: %s", item.name)
             continue
