@@ -117,6 +117,7 @@ class Agent:
                 messages.append(
                     ChatMessage(role="assistant", content=reply.content, tool_calls=reply.tool_calls)
                 )
+                unavailable = False
                 for call in reply.tool_calls:
                     yield AgentEvent(type="tool_start", data={"name": call.name, "arguments": call.arguments})
                     record, content = await self._run_tool(call, ctx, evidence)
@@ -125,11 +126,17 @@ class Agent:
                         name = call.name if call.name in self.registry else "unknown"
                         ctx.metrics.tools[name, record.ok] += 1
                     yield AgentEvent(type="tool_end", data=record.model_dump())
-                    if record.error in ("mes_unavailable", "mes_service_auth"):
+                    if record.error == "mes_service_auth":
                         raise MesQueryError(record.error)
+                    if record.error == "mes_unavailable":
+                        if not reply.allow_partial_mes:
+                            raise MesQueryError(record.error)
+                        unavailable = True
                     messages.append(
                         ChatMessage(role="tool", tool_call_id=call.id, name=call.name, content=content)
                     )
+                if unavailable and not evidence:
+                    raise MesQueryError("mes_unavailable")
                 continue
             answer = (reply.content or "").strip()
             if not answer:

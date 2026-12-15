@@ -45,3 +45,4 @@ class ChatResult(BaseModel):
     model: str
     usage: Usage | None
     latency_ms: float
+    allow_partial_mes: bool = False
