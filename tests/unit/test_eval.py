@@ -83,3 +83,30 @@ def test_mrr_uses_first_relevant_rank_within_cutoff() -> None:
     assert mrr_at_k(["a"], ["x", "a"], 1) == 0
     assert mrr_at_k(["a"], [], 10) == 0
     assert mrr_at_k([], ["a"], 10) is None
+
+
+async def test_memory_eval_uses_local_acl_and_fake_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    from copilot.eval.runner import run_memory_eval
+
+    monkeypatch.setattr("copilot.eval.runner.create_engine", lambda *_: pytest.fail("DB 연결 시도"))
+    corpus = Path("corpus")
+    items = load_golden(Path("eval/golden.yaml"), corpus)
+    summary, results, env = await run_memory_eval(items, corpus)
+    assert env["retrieval"] == "BM25" and env["mes"] == "fake"
+    assert summary.n == len(items) == 100
+    assert summary.refusal_accuracy == 1
+    assert summary.errors == summary.permission_leaks == summary.false_refusals == 0
+    assert any(r.retrieved for r in results)
+    assert any("mes_oee" in r.tools_called for r in results)
+
+
+def test_false_refusal_excludes_errors_and_expected_refusals() -> None:
+    refused = {"answer": "직접 해 주세요", "tools_called": []}
+    summary = summarize(
+        [
+            _item(**refused),
+            _item(category="refuse", **refused),
+            _item(answer="", tools_called=[], error="timeout"),
+        ]
+    )
+    assert summary.false_refusals == 1

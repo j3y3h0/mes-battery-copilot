@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from copilot.config import Settings
 from copilot.db.session import create_engine, run_db
 from copilot.eval.golden import load_golden
-from copilot.eval.runner import run_eval, write_outputs
+from copilot.eval.runner import run_eval, run_memory_eval, write_outputs
 from copilot.eval.search import MODES, evaluate_search, write_search_report
 from copilot.llm.factory import build_embedding_client, load_profile
 from copilot.rag.ingest import ingest_corpus
@@ -75,7 +75,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ev = sub.add_parser("eval", help="골든셋 평가(문서를 먼저 적재한다)")
     ev.add_argument("--golden", type=Path, default=Path("eval/golden.yaml"))
     ev.add_argument("--corpus", type=Path, default=Path("corpus"))
-    ev.add_argument("--profile", help="LLM 프로필(기본: COPILOT_LLM_PROFILE)")
+    backend = ev.add_mutually_exclusive_group()
+    backend.add_argument("--memory", action="store_true", help="DB 없이 BM25·가상 MES·규칙 모델 평가")
+    backend.add_argument("--profile", help="LLM 프로필(기본: COPILOT_LLM_PROFILE)")
     ev.add_argument("--out", type=Path, default=Path("eval/results/latest"))
     ev.add_argument("--fail-on-leak", action="store_true", help="권한 누출이 있으면 종료 코드 1")
     search_eval = sub.add_parser("eval-search", help="기대 문서가 있는 문항으로 검색 방식별 평가")
@@ -85,6 +87,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     search_eval.add_argument("--profile", help="임베딩 설정을 읽을 프로필")
     search_eval.add_argument("--out", type=Path, default=Path("eval/results/latest"))
     args = parser.parse_args(argv)
+    if args.command == "eval":
+        items = load_golden(args.golden, args.corpus)
+        if args.memory:
+            task = run_memory_eval(items, args.corpus)
+        else:
+            settings = Settings()
+            if args.profile:
+                settings = settings.model_copy(update={"llm_profile": args.profile})
+            task = run_eval(settings, items, args.corpus)
+        summary, results, env = run_db(task)
+        report = write_outputs(args.out, summary, results, env)
+        print(report.read_text(encoding="utf-8"))
+        return 1 if args.fail_on_leak and summary.permission_leaks else 0
+
     settings = Settings()
     if args.command == "ingest":
         result = run_db(_ingest(settings, args.corpus))
@@ -99,15 +115,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         modes = (args.mode,) if args.mode else MODES
         search_report = run_db(evaluate_search(settings, items, args.corpus, modes))
         print(write_search_report(args.out, search_report), end="")
-    elif args.command == "eval":
-        if args.profile:
-            settings = settings.model_copy(update={"llm_profile": args.profile})
-        items = load_golden(args.golden, args.corpus)
-        summary, results, env = run_db(run_eval(settings, items, args.corpus))
-        report = write_outputs(args.out, summary, results, env)
-        print(report.read_text(encoding="utf-8"))
-        if args.fail_on_leak and summary.permission_leaks:
-            return 1
     return 0
 
 

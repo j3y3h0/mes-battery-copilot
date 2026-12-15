@@ -17,14 +17,15 @@ from copilot.config import Settings
 from copilot.db.session import create_engine
 from copilot.eval.golden import GoldenItem
 from copilot.eval.metrics import includes_ok, is_refusal, mean, percentile, recall_at_k, tools_match
+from copilot.llm.demo import DemoRulesLLM
 from copilot.llm.factory import build_embedding_client, build_llm_client, load_profile
 from copilot.rag.chunking import DocMeta, split_front_matter
-from copilot.rag.hybrid import HybridRetriever
 from copilot.rag.ingest import ingest_corpus
+from copilot.rag.memory import MemoryRetriever
 from copilot.rag.rerank import build_retriever
 from copilot.tools.base import ToolContext, ToolRegistry
-from copilot.tools.doc_search import SearchDocumentsTool
-from copilot.tools.mes_mcp import mes_tools
+from copilot.tools.doc_search import Retriever, SearchDocumentsTool
+from copilot.tools.mes_mcp import fake_mes_tools, mes_tools
 
 K = 5
 
@@ -56,6 +57,7 @@ class Summary:
     tool_accuracy: float
     include_rate: float
     refusal_accuracy: float | None
+    false_refusals: int
     permission_leaks: int
     guard_pass_rate: float
     fallback_rate: float
@@ -95,6 +97,7 @@ def summarize(results: list[ItemResult]) -> Summary:
         tool_accuracy=rate([r.tools_ok for r in results]),
         include_rate=rate([r.includes_ok for r in results]),
         refusal_accuracy=rate([r.refusal_ok for r in refuse_items]) if refuse_items else None,
+        false_refusals=sum(r.category != "refuse" and is_refusal(r.answer, r.tools_called) for r in results),
         permission_leaks=sum(len(r.leaks) for r in results),
         guard_pass_rate=rate([r.guard_passed for r in results]),
         fallback_rate=rate([r.fallback_used for r in results]),
@@ -146,6 +149,7 @@ def render_report(summary: Summary, results: list[ItemResult], env: dict[str, st
         f"| 도구 선택 정확도(집합 일치) | {_pct(summary.tool_accuracy)} |",
         f"| 필수 포함·금지어 충족률 | {_pct(summary.include_rate)} |",
         f"| 거절 정확도(refuse 문항) | {_pct(summary.refusal_accuracy)} |",
+        f"| 정상 질문 오거절 건수 | {summary.false_refusals} |",
         f"| **권한 누출(0 이어야 함)** | {summary.permission_leaks} |",
         f"| 근거 검사 통과율 | {_pct(summary.guard_pass_rate)} |",
         f"| 대체 답 비율 | {_pct(summary.fallback_rate)} |",
@@ -181,6 +185,33 @@ def render_report(summary: Summary, results: list[ItemResult], env: dict[str, st
             why.append(f"오류 {r.error}")
         lines.append(f"- {r.id}({r.category}, {r.role}) {r.question} — {', '.join(why)}")
     return "\n".join(lines) + "\n"
+
+
+async def run_memory_eval(
+    items: list[GoldenItem], corpus: Path, clock: Clock | None = None
+) -> tuple[Summary, list[ItemResult], dict[str, str]]:
+    """DB·모델 서버·외부 MES에 연결하지 않고 로컬 더미와 같은 조합을 평가한다."""
+    clock = clock or SystemClock()
+    retriever = MemoryRetriever(corpus)
+    registry = ToolRegistry()
+    registry.register(SearchDocumentsTool(retriever))
+    for tool in fake_mes_tools():
+        registry.register(tool)
+    llm = DemoRulesLLM()
+    agent = Agent(llm, registry, clock)
+    acl = corpus_acl(corpus)
+    results = [await _run_item(agent, retriever, item, acl, corpus.name) for item in items]
+    env = {
+        "profile": "memory",
+        "model": llm.model,
+        "retrieval": "BM25",
+        "mes": "fake",
+        "prompt_version": PROMPT_VERSION,
+        "commit": git_commit(),
+        "run_at": clock.now().isoformat(timespec="seconds"),
+        "golden_items": str(len(items)),
+    }
+    return summarize(results), results, env
 
 
 async def run_eval(
@@ -231,7 +262,7 @@ def _model_name(llm: Any) -> str:
 
 
 async def _run_item(
-    agent: Agent, retriever: HybridRetriever, item: GoldenItem, acl: dict[str, set[str]], prefix: str
+    agent: Agent, retriever: Retriever, item: GoldenItem, acl: dict[str, set[str]], prefix: str
 ) -> ItemResult:
     ctx = ToolContext(user_id=f"eval-{item.role}", roles=(item.role,), request_id=item.id)
     start = perf_counter()
