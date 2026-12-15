@@ -30,7 +30,10 @@ class ChatRequest(BaseModel):
 def _response(result: AgentResult) -> dict[str, Any]:
     return {
         "answer": result.answer,
-        "evidence": [{"id": e.id, "source": e.source, "text": e.text} for e in result.evidence],
+        "evidence": [
+            e.model_dump(mode="json", include={"id", "source", "text", "as_of"}, exclude_none=True)
+            for e in result.evidence
+        ],
         "tool_calls": [{"name": c.name, "ok": c.ok, "ms": round(c.ms, 1)} for c in result.tool_calls],
         "guard": result.guard.model_dump(),
         "fallback_used": result.fallback_used,

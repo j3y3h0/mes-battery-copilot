@@ -169,3 +169,11 @@
 - 대안. 단일 조회와 동일하게 즉시 중단하면 정상인 나머지 항목까지 확인할 수 없다.
 - 결과. 항목마다 별도 근거를 인용하며 조회할 수 없는 항목에는 확인 필요 문구를 남긴다.
 - 코드: `src/copilot/llm/demo.py`, `src/copilot/llm/types.py`, `src/copilot/agent/loop.py`, `tests/unit/test_api_chat.py`
+
+## ADR-021 근거 시각은 원본 시각만 전달한다
+
+- 맥락. 현황판 조회와 품질 집계는 기준 시점과 의미가 다르다.
+- 결정. 두 도구가 제공한 시간대 포함 시각만 각 근거의 `as_of`로 전달한다. 통신 지연 시 인수인계에는 마지막 기록임을 명시한다.
+- 대안. 채팅 응답 시각을 사용하면 과거 품질 집계가 최신으로 보일 수 있다.
+- 결과. 시각이 없는 기존 도구와 고정 데이터에는 값을 붙이지 않는다. 시각 숫자는 모델의 수치 근거에서 제외한다.
+- 코드: `src/copilot/tools/base.py`, `src/copilot/tools/mes_mcp.py`, `src/copilot/api/chat.py`, `src/copilot/llm/demo.py`
