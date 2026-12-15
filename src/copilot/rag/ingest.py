@@ -9,6 +9,7 @@ from time import perf_counter
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from copilot.config import ChunkStrategy
 from copilot.db.models import Chunk, Document
 from copilot.llm.embedding import EmbeddingClient
 from copilot.rag.chunking import DocMeta, chunk_markdown, embedding_text, split_front_matter
@@ -62,6 +63,7 @@ async def ingest_corpus(
     session: AsyncSession,
     embedder: EmbeddingClient,
     *,
+    strategy: ChunkStrategy = "heading",
     max_chars: int = 800,
     overlap: int = 100,
 ) -> IngestReport:
@@ -73,14 +75,19 @@ async def ingest_corpus(
         source_path = doc.source_path
         seen.add(source_path)
         existing = await session.scalar(select(Document).where(Document.source_path == source_path))
-        if existing is not None and existing.content_hash == doc.content_hash:
+        # 기존 기본 설정의 인덱스는 그대로 재사용한다.
+        digest = doc.content_hash
+        if (strategy, max_chars, overlap) != ("heading", 800, 100):
+            key = f"{digest}:{strategy}:{max_chars}:{overlap}"
+            digest = hashlib.sha256(key.encode()).hexdigest()
+        if existing is not None and existing.content_hash == digest:
             model = await session.scalar(
                 select(Chunk.embed_model).where(Chunk.document_id == existing.id).limit(1)
             )
             if model in (None, embedder.model):
                 report.skipped += 1
                 continue
-        drafts = chunk_markdown(doc.body, max_chars, overlap)
+        drafts = chunk_markdown(doc.body, max_chars, overlap, strategy)
         vectors = await embedder.embed([embedding_text(doc.meta.title, d) for d in drafts])
         if existing is None:
             existing = Document(source_path=source_path)
@@ -92,7 +99,7 @@ async def ingest_corpus(
         existing.title = doc.meta.title
         existing.doc_type = doc.meta.doc_type
         existing.acl_roles = list(doc.meta.acl_roles)
-        existing.content_hash = doc.content_hash
+        existing.content_hash = digest
         await session.flush()
         for draft, vector in zip(drafts, vectors, strict=True):
             session.add(

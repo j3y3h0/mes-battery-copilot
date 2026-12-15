@@ -84,3 +84,19 @@ uv run python -m copilot.cli eval-search --profile fake --out eval/results/lates
 ### HTTP 리랭커 비교
 
 `COPILOT_RERANK_BASE_URL`이 비어 있으면 기본 검색 순서를 사용한다. 사내 리랭커를 사용할 때는 접근을 허용한 서버 주소와 `COPILOT_RERANK_MODEL`을 설정한다. 역할별 접근 검사를 통과한 후보의 본문과 사용자 질문이 해당 서버로 전송된다. `COPILOT_RERANK_CANDIDATES`는 재정렬할 후보 수이며 기본값은 20이다. 서버 오류나 시간 초과가 발생하면 기존 검색 순서로 응답한다. 같은 문항과 임베딩으로 설정 전후의 `eval`을 다른 출력 폴더에 실행해 recall@5와 p95 지연을 비교한다.
+
+### 문서 분할 방식 비교
+
+평가용 DB에서 같은 문서와 임베딩으로 다음 명령을 실행한다. 전략을 바꿀 때 해당 코퍼스의 색인이 갱신되므로 운영 DB와 분리한다.
+
+```sh
+for strategy in heading fixed table_split; do
+  COPILOT_CHUNK_STRATEGY=$strategy uv run python -m copilot.cli eval-search --profile fake --out "eval/results/latest/$strategy"
+done
+```
+
+- 기본값 `heading`은 제목과 문단 경계를 따르고 표 전체를 보존한다.
+- `fixed`는 마크다운 원문을 800자씩 나누고 앞 조각의 마지막 100자를 반복한다.
+- `table_split`은 표를 본문에서 분리하고 각 묶음에 머리행과 구분선을 반복한다. 한 행이 남은 최대 용량보다 길면 그 행의 내용도 나눈다. 머리행과 구분선만으로 길이 한도를 채우면 명시적으로 오류를 반환한다.
+
+`ingest`, `eval`, `eval-search` 모두 같은 환경변수를 사용한다. 서비스에서 전략을 변경하면 문서를 다시 적재하고 API를 재시작해 메모리의 키워드 색인을 갱신한다.

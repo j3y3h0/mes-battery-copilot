@@ -46,7 +46,7 @@ async def evaluate_search(
     engine = create_engine(settings)
     try:
         async with AsyncSession(engine) as session:
-            await ingest_corpus(corpus, session, embedder)
+            await ingest_corpus(corpus, session, embedder, strategy=settings.chunk_strategy)
         retriever = build_retriever(async_sessionmaker(engine, expire_on_commit=False), embedder, settings)
         scores = []
         for mode in modes:
@@ -62,7 +62,7 @@ async def evaluate_search(
     finally:
         await engine.dispose()
         await embedder.close()
-    return SearchReport(git_commit(), embedder.model, "heading", len(questions), scores)
+    return SearchReport(git_commit(), embedder.model, settings.chunk_strategy, len(questions), scores)
 
 
 def write_search_report(out: Path, report: SearchReport) -> str:

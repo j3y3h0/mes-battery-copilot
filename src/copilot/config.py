@@ -5,6 +5,8 @@ from typing import Literal, Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+type ChunkStrategy = Literal["heading", "fixed", "table_split"]
+
 DEV_JWT_SECRET = "development-only-secret-do-not-use-in-prod"
 
 
@@ -15,6 +17,7 @@ class Settings(BaseSettings):
     llm_profile: str = "fake"
     providers_file: Path = Path("config/providers.yaml")
     database_url: str = "postgresql+psycopg://copilot:copilot@localhost:5432/copilot"
+    chunk_strategy: ChunkStrategy = "heading"
     embed_dim: int = Field(default=1024, gt=0, le=2000)
     rerank_base_url: str = ""
     rerank_model: str = ""

@@ -27,11 +27,16 @@ async def _ingest(settings: Settings, corpus: Path) -> dict[str, object]:
     engine = create_engine(settings)
     try:
         async with AsyncSession(engine, expire_on_commit=False) as session:
-            report = await ingest_corpus(corpus, session, embedder)
+            report = await ingest_corpus(corpus, session, embedder, strategy=settings.chunk_strategy)
     finally:
         await engine.dispose()
         await embedder.close()
-    return {"profile": settings.llm_profile, "embed_model": embedder.model, **asdict(report)}
+    return {
+        "chunking": settings.chunk_strategy,
+        "profile": settings.llm_profile,
+        "embed_model": embedder.model,
+        **asdict(report),
+    }
 
 
 async def _search(

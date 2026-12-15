@@ -81,3 +81,33 @@ def test_corpus_shape() -> None:
     assert len(metas) == 8
     restricted = [m for m in metas if "operator" not in m.acl_roles]
     assert {m.doc_type for m in restricted} >= {"report_8d", "manual"}
+
+
+def test_fixed_windows_ignore_markdown_and_stop_at_last_character() -> None:
+    body = "# 제목\n|1234|5678|\n끝"
+    drafts = chunk_markdown(body, max_chars=8, overlap=3, strategy="fixed")
+    assert [d.text for d in drafts] == [body[:8], body[5:13], body[10:]]
+    assert all(not d.heading_path for d in drafts)
+    assert drafts[0].text[-3:] == drafts[1].text[:3]
+
+
+def test_table_groups_keep_headers_and_rows() -> None:
+    header = "| 번호 | 항목 |\n|:---|---:|\n"
+    rows = [f"| {n} | 점검 |" for n in range(12)]
+    body = "# 점검표\n앞\n" + header + "\n".join(rows) + "\n뒤"
+    drafts = chunk_markdown(body, max_chars=50, overlap=5, strategy="table_split")
+    assert drafts[0].text == "앞" and drafts[-1].text == "뒤"
+    assert all(len(d.text) <= 50 and d.heading_path == "점검표" for d in drafts)
+    tables = drafts[1:-1]
+    assert len(tables) > 1 and all(d.text.startswith(header) for d in tables)
+    assert [row for d in tables for row in d.text.splitlines()[2:]] == rows
+
+
+def test_table_split_oversized_row_preserves_content() -> None:
+    header = "| 열 |\n|---|\n"
+    row = "| " + "긴 설명" * 30 + " |"
+    drafts = chunk_markdown(header + row, max_chars=42, overlap=0, strategy="table_split")
+    assert all(d.text.startswith(header) and len(d.text) <= 42 for d in drafts)
+    assert "".join(d.text.removeprefix(header) for d in drafts) == row
+    with pytest.raises(ValueError, match="머리행"):
+        chunk_markdown(header + row, max_chars=10, overlap=0, strategy="table_split")

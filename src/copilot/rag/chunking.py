@@ -1,4 +1,4 @@
-"""마크다운 청킹: 제목 경계로 먼저 자르고, 길면 문단 경계에서 다시 자른다. 표는 쪼개지 않는다(ADR-006)."""
+"""마크다운을 제목 경계, 고정 길이 또는 표의 행 묶음으로 나눈다(ADR-006)."""
 
 import re
 from dataclasses import dataclass, field
@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
+
+from copilot.config import ChunkStrategy
 
 type Role = Literal["operator", "supervisor", "quality", "admin"]
 type DocType = Literal["sop", "manual", "alarm_guide", "report_8d", "adr", "runbook"]
@@ -107,17 +109,66 @@ def _split_long(text: str, max_chars: int, overlap: int) -> list[str]:
     return [p for p in pieces if p]
 
 
-def chunk_markdown(body: str, max_chars: int = 800, overlap: int = 100) -> list[ChunkDraft]:
-    if overlap >= max_chars:
+def _table_groups(text: str, max_chars: int) -> list[str]:
+    """머리행과 구분선을 반복하고 행 순서를 보존한다."""
+    lines = text.splitlines()
+    if len(text) <= max_chars:
+        return [text]
+    if len(lines) < 3 or not re.fullmatch(r"(?:\|\s*:?-+:?\s*)+\|?", lines[1].strip()):
+        return _split_long(text, max_chars, 0)
+    header = "\n".join(lines[:2]) + "\n"
+    capacity = max_chars - len(header)
+    if capacity < 1:
+        raise ValueError("표 머리행과 구분선을 담을 수 있도록 max_chars를 늘리세요")
+    groups: list[str] = []
+    group = ""
+    for row in lines[2:]:
+        if group and len(group) + 1 + len(row) > capacity:
+            groups.append(header + group)
+            group = ""
+        # 행 하나가 길이 제한을 넘을 때만 행 내부를 나눈다.
+        for start in range(0, len(row), capacity):
+            part = row[start : start + capacity]
+            if start + capacity < len(row):
+                groups.append(header + part)
+            else:
+                group = f"{group}\n{part}" if group else part
+    if group:
+        groups.append(header + group)
+    return groups
+
+
+def chunk_markdown(
+    body: str, max_chars: int = 800, overlap: int = 100, strategy: ChunkStrategy = "heading"
+) -> list[ChunkDraft]:
+    if not 0 <= overlap < max_chars:
         raise ValueError("overlap 은 max_chars 보다 작아야 합니다")
     drafts: list[ChunkDraft] = []
 
     def emit(path: str, text: str) -> None:
         drafts.append(ChunkDraft(len(drafts), path, text))
 
+    if strategy == "fixed":
+        for start in range(0, len(body), max_chars - overlap):
+            window = body[start : start + max_chars]
+            if window.strip():
+                emit("", window)
+            if start + max_chars >= len(body):
+                break
+        return drafts
+    if strategy not in ("heading", "table_split"):
+        raise ValueError(f"지원하지 않는 청킹 전략: {strategy}")
+
     for section in _sections(body):
         buffer = ""
         for text, is_table in _blocks(section.lines):
+            if is_table and strategy == "table_split":
+                if buffer:
+                    emit(section.heading_path, buffer)
+                    buffer = ""
+                for group in _table_groups(text, max_chars):
+                    emit(section.heading_path, group)
+                continue
             if is_table or len(text) <= max_chars:
                 if buffer and len(buffer) + 2 + len(text) > max_chars:
                     emit(section.heading_path, buffer)

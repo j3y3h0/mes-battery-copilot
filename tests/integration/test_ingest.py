@@ -31,6 +31,12 @@ def test_ingest_is_idempotent_and_incremental(database_url: str, tmp_path: Path)
                 second = await ingest_corpus(corpus, session, embedder)
                 assert (second.added, second.updated, second.skipped, second.chunks) == (0, 0, 8, 0)
 
+                for strategy in ("fixed", "table_split", "heading"):
+                    changed = await ingest_corpus(corpus, session, embedder, strategy=strategy)
+                    assert changed.updated == 8
+                    repeated = await ingest_corpus(corpus, session, embedder, strategy=strategy)
+                    assert repeated.skipped == 8 and repeated.chunks == 0
+
                 target = corpus / "std_aging.md"
                 target.write_text(target.read_text(encoding="utf-8") + "\n추가 문단.\n", encoding="utf-8")
                 (corpus / "sop_tray_load.md").unlink()

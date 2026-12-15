@@ -195,7 +195,7 @@ async def run_eval(
     results: list[ItemResult] = []
     try:
         async with AsyncSession(engine, expire_on_commit=False) as session:
-            await ingest_corpus(corpus, session, embedder)
+            await ingest_corpus(corpus, session, embedder, strategy=settings.chunk_strategy)
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         retriever = build_retriever(sessions, embedder, settings)
         async with AsyncExitStack() as stack:
@@ -214,6 +214,7 @@ async def run_eval(
         "profile": settings.llm_profile,
         "model": _model_name(llm),
         "embed_model": embedder.model,
+        "chunking": settings.chunk_strategy,
         "rerank_enabled": str(bool(settings.rerank_base_url)),
         "rerank_model": settings.rerank_model,
         "rerank_candidates": str(settings.rerank_candidates),
