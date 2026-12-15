@@ -15,8 +15,8 @@ from copilot.eval.golden import load_golden
 from copilot.eval.runner import run_eval, write_outputs
 from copilot.eval.search import MODES, evaluate_search, write_search_report
 from copilot.llm.factory import build_embedding_client, load_profile
-from copilot.rag.hybrid import HybridRetriever
 from copilot.rag.ingest import ingest_corpus
+from copilot.rag.rerank import build_retriever
 
 
 async def _ingest(settings: Settings, corpus: Path) -> dict[str, object]:
@@ -40,7 +40,7 @@ async def _search(
     embedder = build_embedding_client(load_profile(settings.providers_file, settings.llm_profile))
     engine = create_engine(settings)
     try:
-        retriever = HybridRetriever(async_sessionmaker(engine, expire_on_commit=False), embedder)
+        retriever = build_retriever(async_sessionmaker(engine, expire_on_commit=False), embedder, settings)
         hits = await retriever.search(query, roles, top_k=top_k, mode=mode)
     finally:
         await engine.dispose()

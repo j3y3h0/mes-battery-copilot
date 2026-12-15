@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     providers_file: Path = Path("config/providers.yaml")
     database_url: str = "postgresql+psycopg://copilot:copilot@localhost:5432/copilot"
     embed_dim: int = Field(default=1024, gt=0, le=2000)
+    rerank_base_url: str = ""
+    rerank_model: str = ""
+    rerank_candidates: int = Field(default=20, ge=1)
     mes_mcp_enabled: bool = False
     mes_mcp_command: str = "dotnet"
     mes_mcp_args: list[str] = []

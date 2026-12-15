@@ -97,5 +97,14 @@ services:
       timeout: 5s
       retries: 30
 
+  # 선택 사항. 사내 모델 디렉터리를 지정한 뒤 onprem 앱에
+  # COPILOT_RERANK_BASE_URL=http://rerank 및 COPILOT_RERANK_MODEL을 설정한다.
+  # rerank:
+  #   profiles: [onprem]
+  #   image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-latest}
+  #   command: ["--model-id", "/models/${COPILOT_RERANK_MODEL}", "--port", "80"]
+  #   environment: {HF_HUB_OFFLINE: "1"}
+  #   volumes: ["./models:/models:ro"]
+
 volumes:
   copilot-db: {}

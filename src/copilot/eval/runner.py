@@ -21,6 +21,7 @@ from copilot.llm.factory import build_embedding_client, build_llm_client, load_p
 from copilot.rag.chunking import DocMeta, split_front_matter
 from copilot.rag.hybrid import HybridRetriever
 from copilot.rag.ingest import ingest_corpus
+from copilot.rag.rerank import build_retriever
 from copilot.tools.base import ToolContext, ToolRegistry
 from copilot.tools.doc_search import SearchDocumentsTool
 from copilot.tools.mes_mcp import mes_tools
@@ -196,7 +197,7 @@ async def run_eval(
         async with AsyncSession(engine, expire_on_commit=False) as session:
             await ingest_corpus(corpus, session, embedder)
         sessions = async_sessionmaker(engine, expire_on_commit=False)
-        retriever = HybridRetriever(sessions, embedder)
+        retriever = build_retriever(sessions, embedder, settings)
         async with AsyncExitStack() as stack:
             registry = ToolRegistry()
             registry.register(SearchDocumentsTool(retriever))
@@ -213,6 +214,9 @@ async def run_eval(
         "profile": settings.llm_profile,
         "model": _model_name(llm),
         "embed_model": embedder.model,
+        "rerank_enabled": str(bool(settings.rerank_base_url)),
+        "rerank_model": settings.rerank_model,
+        "rerank_candidates": str(settings.rerank_candidates),
         "prompt_version": PROMPT_VERSION,
         "commit": git_commit(),
         "run_at": clock.now().isoformat(timespec="seconds"),

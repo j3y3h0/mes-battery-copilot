@@ -13,8 +13,8 @@ from copilot.eval.golden import GoldenItem
 from copilot.eval.metrics import mrr_at_k, recall_at_k
 from copilot.eval.runner import git_commit
 from copilot.llm.factory import build_embedding_client, load_profile
-from copilot.rag.hybrid import HybridRetriever
 from copilot.rag.ingest import ingest_corpus
+from copilot.rag.rerank import build_retriever
 
 MODES = ("hybrid", "vector", "keyword")
 
@@ -47,7 +47,7 @@ async def evaluate_search(
     try:
         async with AsyncSession(engine) as session:
             await ingest_corpus(corpus, session, embedder)
-        retriever = HybridRetriever(async_sessionmaker(engine, expire_on_commit=False), embedder)
+        retriever = build_retriever(async_sessionmaker(engine, expire_on_commit=False), embedder, settings)
         scores = []
         for mode in modes:
             first, five, reciprocal = [], [], []

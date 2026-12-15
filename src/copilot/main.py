@@ -16,7 +16,7 @@ from copilot.config import Settings, get_settings
 from copilot.db.session import create_engine
 from copilot.llm.factory import build_embedding_client, build_llm_client, load_profile
 from copilot.logging import configure_logging, request_id
-from copilot.rag.hybrid import HybridRetriever
+from copilot.rag.rerank import build_retriever
 from copilot.tools.base import ToolRegistry
 from copilot.tools.doc_search import SearchDocumentsTool
 from copilot.tools.mes_mcp import mes_tools
@@ -35,7 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.embedder = embedder = build_embedding_client(profile)
         app.state.engine = engine = create_engine(config)
         app.state.sessions = sessions = async_sessionmaker(engine, expire_on_commit=False)
-        app.state.retriever = retriever = HybridRetriever(sessions, embedder)
+        app.state.retriever = retriever = build_retriever(sessions, embedder, config)
         async with AsyncExitStack() as stack:
             registry = ToolRegistry()
             registry.register(SearchDocumentsTool(retriever))

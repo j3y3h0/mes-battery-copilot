@@ -56,9 +56,11 @@ class HybridRetriever:
         embedder: EmbeddingClient,
         keyword: KeywordIndex | None = None,
         reranker: Reranker | None = None,
+        default_candidates: int = 20,
     ) -> None:
         self.sessions = sessions
         self.embedder = embedder
+        self.default_candidates = default_candidates
         self.keyword = keyword
         self.reranker = reranker or NoopReranker()
 
@@ -67,8 +69,14 @@ class HybridRetriever:
             self.keyword = await KeywordIndex.load(session)
 
     async def search(
-        self, query: str, roles: Sequence[str], top_k: int = 5, candidates: int = 20, mode: str = "hybrid"
+        self,
+        query: str,
+        roles: Sequence[str],
+        top_k: int = 5,
+        candidates: int | None = None,
+        mode: str = "hybrid",
     ) -> list[SearchHit]:
+        candidates = max(top_k, self.default_candidates if candidates is None else candidates)
         if not roles or not query.strip():
             return []
         if self.keyword is None:
