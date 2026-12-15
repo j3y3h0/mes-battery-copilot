@@ -64,6 +64,12 @@ def _plan(question: str, tools: set[str]) -> list[ToolCall]:
             calls.append(ToolCall(id=uuid4().hex[:8], name=name, arguments=args))
 
     compact = "".join(q.split())
+    if "인수인계" in compact:
+        ids = set(_EQUIPMENT.findall(question.upper()))
+        if len(ids) == 1:
+            add("mes_equipment_status", {"equipmentId": ids.pop()})
+            add("mes_defect_spike", {})
+        return calls
     if any(word in compact for word in ("상태", "활성알람", "통신지연", "현재알람")) and (
         equipment := _EQUIPMENT.search(question)
     ):
@@ -113,6 +119,24 @@ def _compose(messages: Sequence[ChatMessage], limit: int = 4, chars: int = 260) 
     return "\n".join(["(데모 모델: 도구 결과의 근거를 그대로 정리했습니다)", *lines])
 
 
+def _handover(messages: Sequence[ChatMessage]) -> str:
+    """설비별 상태와 전체 품질을 구분하고 실패한 항목에 다른 근거를 붙이지 않는다."""
+    lines = ["교대 인수인계 초안"]
+    blocks = dict(_blocks(messages))
+    for title, key in (
+        ("지정 설비 현재 상태", "mes:equipment_status#0"),
+        ("전체 라인 최근 하루 품질", "mes:defect_spike#0"),
+    ):
+        if key not in blocks:
+            label = "설비 상태" if "equipment_status" in key else "전체 라인 품질"
+            lines.append(f"- {label} 조회 실패 · 별도 확인 필요")
+            continue
+        sentence = blocks[key].split(" (근거:", 1)[0].rstrip(".")
+        sentence = re.sub(r"(?<!\d)[.!?。](?=\s)", ",", sentence)
+        lines.append(f"- {title} · {sentence} [근거: {key}]")
+    return "\n".join(lines)
+
+
 class DemoRulesLLM:
     model = "demo-rules"
 
@@ -134,18 +158,22 @@ class DemoRulesLLM:
                 )
             if _WRITE_REQUEST.search(compact):
                 return self._result(REFUSAL)
+        handover = "인수인계" in "".join(question.split())
+        if handover and not used_tools and len(set(_EQUIPMENT.findall(question.upper()))) != 1:
+            return self._result("인수인계를 작성할 설비 ID를 하나만 지정해 주세요.")
         if tools and not used_tools:
             calls = _plan(question, {t.name for t in tools})
             if calls:
                 return ChatResult(
                     content=None,
                     tool_calls=calls,
+                    allow_partial_mes=handover,
                     finish_reason="tool_calls",
                     model=self.model,
                     usage=None,
                     latency_ms=0,
                 )
-        return self._result(_compose(messages))
+        return self._result(_handover(messages) if handover else _compose(messages))
 
     def _result(self, content: str) -> ChatResult:
         return ChatResult(

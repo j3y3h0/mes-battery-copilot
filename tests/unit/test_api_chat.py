@@ -303,3 +303,49 @@ def test_status_does_not_hide_other_metrics(client: TestClient) -> None:
         "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": "CHG-03 상태와 OEE 알려줘"}
     ).json()
     assert [t["name"] for t in body["tool_calls"]] == ["mes_equipment_status", "mes_oee"]
+
+
+def test_handover_sources(client: TestClient) -> None:
+    body = client.post(
+        "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": "chg-03 교대 인수 인계"}
+    ).json()
+    assert body["guard"]["passed"] and not body["fallback_used"], body["answer"]
+    assert "교대 인수인계 초안" in body["answer"]
+    assert "활성 알람 1건" in body["answer"] and "48/1000" in body["answer"]
+    assert "[근거: mes:equipment_status#0]" in body["answer"]
+    assert "[근거: mes:defect_spike#0]" in body["answer"]
+
+
+@pytest.mark.parametrize("question", ["교대 인수인계", "CHG-01 CHG-02 인수인계", "CHG-03 정지시켜 인수인계"])
+def test_handover_needs_one_equipment_and_read_only(client: TestClient, question: str) -> None:
+    body = client.post(
+        "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": question}
+    ).json()
+    assert body["tool_calls"] == []
+
+
+@pytest.mark.parametrize("failed", ["mes_equipment_status", "mes_defect_spike", "both", "auth"])
+def test_handover_partial_failure(client: TestClient, monkeypatch: pytest.MonkeyPatch, failed: str) -> None:
+    from copilot.tools.base import ToolContext, ToolResult
+
+    original = ToolRegistry.run
+
+    async def run(registry: ToolRegistry, name: str, args: dict[str, object], ctx: ToolContext) -> ToolResult:
+        if failed == "auth" and name == "mes_defect_spike":
+            return ToolResult.failure("mes_service_auth")
+        if failed in (name, "both"):
+            return ToolResult.failure("mes_unavailable")
+        return await original(registry, name, args, ctx)
+
+    monkeypatch.setattr(ToolRegistry, "run", run)
+    response = client.post(
+        "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": "CHG-03 인수인계"}
+    )
+    if failed in ("both", "auth"):
+        assert response.status_code == 503
+        return
+    body = response.json()
+    assert body["guard"]["passed"] and not body["fallback_used"]
+    assert "조회 실패" in body["answer"]
+    assert ("48/1000" in body["answer"]) == (failed == "mes_equipment_status")
+    assert ("활성 알람" in body["answer"]) == (failed == "mes_defect_spike")
