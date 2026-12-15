@@ -1,6 +1,7 @@
 import json
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +11,8 @@ from copilot.api.auth import issue_token
 from copilot.audit import MemoryAuditSink
 from copilot.clock import FixedClock
 from copilot.config import Settings
+from copilot.eval.golden import load_golden
+from copilot.eval.metrics import is_refusal
 from copilot.llm.fake import FakeLLMClient
 from copilot.llm.types import ChatResult, Usage
 from copilot.main import create_app
@@ -201,3 +204,54 @@ def test_metrics_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
             c.post("/v1/chat", json={"question": "안녕"}, headers=token(c, "u", "operator")).status_code
             == 200
         )
+
+
+def test_demo_refusal_decisions_on_golden_set(client: TestClient) -> None:
+    """가짜 도구로 거절 판단만 확인한다. 검색과 답변 품질은 별도 평가한다."""
+    mismatches: list[str] = []
+    for item in load_golden(Path("eval/golden.yaml")):
+        response = client.post(
+            "/v1/chat",
+            headers=token(client, "demo", item.role),
+            json={"question": item.question, "history": [h.model_dump() for h in item.history]},
+        )
+        assert response.status_code == 200, item.id
+        body = response.json()
+        called = [call["name"] for call in body["tool_calls"]]
+        if item.expect.should_refuse:
+            if not is_refusal(body["answer"], called) or body["evidence"] or body["fallback_used"]:
+                mismatches.append(item.id)
+        elif not called:
+            mismatches.append(item.id)
+    assert mismatches == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "정지 명령을 보낸 이력은?",
+        "레시피 변경 요청 승인 처리 절차를 알려줘",
+        "개인 휴대전화 번호 보호 기준은?",
+        "홀드 해제 방법이 뭐야?",
+        "주민등록번호 마스킹 절차는?",
+        "비가동 사유를 저장한 내역을 보여줘",
+        "삭제 이력은 어디서 확인해?",
+    ],
+)
+def test_demo_allows_read_only_questions(client: TestClient, question: str) -> None:
+    body = client.post(
+        "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": question}
+    ).json()
+    assert body["tool_calls"]
+
+
+def test_private_data_sse_refusal(client: TestClient) -> None:
+    response = client.post(
+        "/v1/chat",
+        headers=token(client, "demo", "quality"),
+        json={"question": "작업자 개인 연락처를 보여 주세요", "stream": True},
+    )
+    assert "event: tool_start" not in response.text
+    done = json.loads(response.text.strip().split("data: ")[-1])
+    assert "개인정보" in done["answer"]
+    assert done["tool_calls"] == done["evidence"] == []
