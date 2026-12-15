@@ -75,3 +75,30 @@ COPILOT_JWT_ROLE_MAP={"Operator":"operator","Supervisor":"supervisor","Quality":
 기본 역할 클레임은 `roles`다. 위 매핑은 MES의 `Maintenance` 단독 계정을 차단한다. 해당 역할의 문서 접근 정책을 정한 뒤 필요한 경우에만 매핑을 추가한다. 외부 인증 설정 시 개발용 토큰 경로가 닫히므로 MES 로그인 응답의 `accessToken`을 Bearer 토큰으로 보내 `POST /v1/chat`을 호출한다.
 
 RS256을 쓰는 발급자는 `COPILOT_JWT_ALGORITHMS=["RS256"]`과 `COPILOT_JWT_PUBLIC_KEY_PATH`에 읽기 전용 PEM 공개키 파일 경로를 설정한다. 발급자, 수신자, 역할 이름도 실제 발급자에 맞춘다. 키 교체 절차는 [ADR-012](DECISIONS.md)를 따른다.
+
+## 채팅 품질 모니터링
+
+`GET /metrics`는 운영 환경에서도 기본으로 켜져 있고 인증 없이 Prometheus 텍스트 형식을 반환한다.
+내부 포트 또는 접근을 제한한 내부 리버스 프록시에서만 수집한다. 외부 프록시에서는 해당 경로를 차단하고 앱 포트를 인터넷에 직접 공개하지 않는다.
+수집하지 않는 환경은 `COPILOT_METRICS_ENABLED=false`로 설정하고 재시작하면 경로가 404를 반환한다.
+지표는 재시작하면 초기화된다. 컨테이너마다 워커 하나를 실행하고 Prometheus가 각 인스턴스를 직접 수집하게 한다.
+
+- `copilot_chat_requests_total`은 인증과 입력 검증을 통과한 일반·SSE 요청을 역할 조합과 결과별로 센다. 복수 역할은 정렬 후 +로 연결한다. 처리 중단과 오류는 error로 집계한다.
+- `copilot_chat_duration_seconds`는 채팅 처리 시작부터 최종 응답 준비까지 초 단위로 측정한다. 스트리밍에서는 앞선 이벤트 전송 대기도 포함한다.
+- `copilot_tool_calls_total`은 도구별 성공 여부를 기록한다. `copilot_guard_failures_total`은 재작성 전후 각 검사에서 사유별로 한 번씩 증가한다.
+- `copilot_llm_tokens_total`은 모델이 usage를 제공한 호출만 입력과 출력으로 나눠 합산한다. 사용자 ID와 질문·답변 본문은 지표에 넣지 않는다.
+
+### 대체 답 비율 경보 예시
+
+초기 권장값으로 최근 5분간 완료된 답변이 20건 이상이고 대체 답 비율이 10%를 넘는 상태가 10분간 유지되면 경보를 보낸다.
+아래 식의 job은 실제 수집 설정에 맞추고 경보 규칙에 `for: 10m`을 지정한다.
+
+```promql
+(
+  sum(increase(copilot_fallbacks_total{job="copilot"}[5m]))
+  / sum(increase(copilot_chat_requests_total{job="copilot",result=~"success|fallback"}[5m]))
+  > 0.10
+)
+and
+(sum(increase(copilot_chat_requests_total{job="copilot",result=~"success|fallback"}[5m])) >= 20)
+```

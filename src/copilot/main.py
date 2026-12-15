@@ -16,6 +16,7 @@ from copilot.config import Settings, get_settings
 from copilot.db.session import create_engine
 from copilot.llm.factory import build_embedding_client, build_llm_client, load_profile
 from copilot.logging import configure_logging, request_id
+from copilot.metrics import ChatMetrics
 from copilot.rag.rerank import build_retriever
 from copilot.tools.base import ToolRegistry
 from copilot.tools.doc_search import SearchDocumentsTool
@@ -55,6 +56,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await embedder.close()
 
     app = FastAPI(lifespan=lifespan)
+    app.state.metrics = None
+    if config.metrics_enabled:
+        metrics = ChatMetrics()
+        app.state.metrics = metrics
+        app.add_api_route("/metrics", metrics.scrape, methods=["GET"], include_in_schema=False)
     app.include_router(router)
     app.include_router(chat_router)
     if config.env != "prod" and not config.external_auth:

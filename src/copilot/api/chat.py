@@ -75,28 +75,49 @@ async def chat(
     body: ChatRequest, request: Request, principal: Annotated[Principal, Depends(get_principal)]
 ) -> dict[str, Any] | StreamingResponse:
     agent: Agent = request.app.state.agent
-    ctx = ToolContext(user_id=principal.user_id, roles=principal.roles, request_id=request_id.get())
+    ctx = ToolContext(
+        user_id=principal.user_id,
+        roles=principal.roles,
+        request_id=request_id.get(),
+        metrics=request.app.state.metrics,
+    )
     history = [h.to_message() for h in body.history]
     start = perf_counter()
+
+    def record(outcome: str) -> None:
+        if ctx.metrics:
+            ctx.metrics.observe(ctx.roles, outcome, perf_counter() - start)
+
     if not body.stream:
+        outcome = "error"
         try:
             result = await agent.run(body.question, ctx, history)
+            await _audit(request, principal, body.question, result, (perf_counter() - start) * 1000)
+            outcome = "fallback" if result.fallback_used else "success"
+            return _response(result)
         except LLMError as exc:
             raise _http_error(exc) from exc
-        await _audit(request, principal, body.question, result, (perf_counter() - start) * 1000)
-        return _response(result)
+        finally:
+            record(outcome)
 
     async def events() -> AsyncIterator[str]:
+        outcome = "error"
         try:
             async for event in agent.events(body.question, ctx, history):
                 if event.type == "done":
                     result = AgentResult.model_validate(event.data)
                     await _audit(request, principal, body.question, result, (perf_counter() - start) * 1000)
-                    yield _sse("done", _response(result))
-                else:
-                    yield _sse(event.type, event.data)
+                    final = _sse("done", _response(result))
+                    outcome = "fallback" if result.fallback_used else "success"
+                    break
+                yield _sse(event.type, event.data)
+            else:
+                raise AssertionError("done 이벤트 없이 끝남")
         except LLMError as exc:
-            yield _sse("error", {"error": _http_error(exc).detail})
+            final = _sse("error", {"error": _http_error(exc).detail})
+        finally:
+            record(outcome)
+        yield final
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 

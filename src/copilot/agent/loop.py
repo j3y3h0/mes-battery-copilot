@@ -106,6 +106,8 @@ class Agent:
             steps += 1
             tools = self.registry.specs() if rewrites == 0 else None
             reply = await self.llm.chat(messages, tools=tools)
+            if ctx.metrics and reply.usage:
+                ctx.metrics.usage(reply.usage)
             model = reply.model
             if reply.tool_calls and tools:
                 messages.append(
@@ -115,6 +117,9 @@ class Agent:
                     yield AgentEvent(type="tool_start", data={"name": call.name, "arguments": call.arguments})
                     record, content = await self._run_tool(call, ctx, evidence)
                     records.append(record)
+                    if ctx.metrics:
+                        name = call.name if call.name in self.registry else "unknown"
+                        ctx.metrics.tools[name, record.ok] += 1
                     yield AgentEvent(type="tool_end", data=record.model_dump())
                     messages.append(
                         ChatMessage(role="tool", tool_call_id=call.id, name=call.name, content=content)
@@ -127,6 +132,10 @@ class Agent:
             guard = check_answer(answer, list(evidence.values()), allowed)
             if guard.passed:
                 break
+            if ctx.metrics:
+                for failure in ("unsupported_numbers", "missing_citations", "unknown_citations"):
+                    if getattr(guard, failure):
+                        ctx.metrics.guards[failure] += 1
             if rewrites >= 1:
                 reason = "guard_failed"
                 break

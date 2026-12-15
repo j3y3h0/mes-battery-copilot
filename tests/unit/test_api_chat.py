@@ -11,6 +11,7 @@ from copilot.audit import MemoryAuditSink
 from copilot.clock import FixedClock
 from copilot.config import Settings
 from copilot.llm.fake import FakeLLMClient
+from copilot.llm.types import ChatResult, Usage
 from copilot.main import create_app
 from copilot.rag.hybrid import SearchHit
 from copilot.tools.base import ToolRegistry
@@ -149,3 +150,54 @@ def test_prod_has_no_dev_token_route() -> None:
     )
     app = create_app(prod)
     assert all(getattr(r, "path", "") != "/v1/dev/token" for r in app.routes)
+
+
+def test_metrics_two_chats(client: TestClient) -> None:
+    headers = token(client, "sv.choi", "supervisor")
+    for stream in (False, True):
+        response = client.post("/v1/chat", json={"question": "OEE 알려줘", "stream": stream}, headers=headers)
+        assert response.status_code == 200
+    scrape = client.get("/metrics")
+    assert "text/plain; version=0.0.4" in scrape.headers["content-type"]
+    lines = scrape.text.splitlines()
+    assert 'copilot_chat_requests_total{role="supervisor",result="success"} 2' in lines
+    assert 'copilot_tool_calls_total{tool="mes_oee",ok="true"} 2' in lines
+    assert 'copilot_chat_duration_seconds_bucket{le="+Inf"} 2' in lines
+    assert "copilot_chat_duration_seconds_count 2" in lines
+    assert "copilot_fallbacks_total 0" in lines
+    assert "copilot_llm_tokens_total{" not in scrape.text
+    assert "sv.choi" not in scrape.text and "OEE 알려줘" not in scrape.text
+
+
+def test_metrics_rewrite_and_failure(client: TestClient) -> None:
+    invalid = ChatResult(
+        content="수율 999%",
+        tool_calls=[],
+        finish_reason="stop",
+        model="fake",
+        usage=Usage(prompt_tokens=7, completion_tokens=3),
+        latency_ms=1,
+    )
+    client.app.state.agent.llm = FakeLLMClient([invalid, invalid])  # type: ignore[attr-defined]
+    headers = token(client, "u", "operator")
+    body = {"question": "수율은?"}
+    assert client.post("/v1/chat", json=body, headers=headers).json()["fallback_used"]
+    assert client.post("/v1/chat", json=body, headers=headers).status_code == 503
+    assert "event: error" in client.post("/v1/chat", json={**body, "stream": True}, headers=headers).text
+    lines = client.get("/metrics").text.splitlines()
+    assert 'copilot_chat_requests_total{role="operator",result="fallback"} 1' in lines
+    assert 'copilot_chat_requests_total{role="operator",result="error"} 2' in lines
+    assert "copilot_fallbacks_total 1" in lines
+    assert 'copilot_guard_failures_total{reason="unsupported_numbers"} 2' in lines
+    assert 'copilot_llm_tokens_total{kind="prompt"} 14' in lines
+    assert 'copilot_llm_tokens_total{kind="completion"} 6' in lines
+
+
+def test_metrics_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COPILOT_METRICS_ENABLED", "false")
+    with TestClient(create_app(Settings(env="test", database_url="sqlite:///:memory:"))) as c:
+        assert c.get("/metrics").status_code == 404
+        assert (
+            c.post("/v1/chat", json={"question": "안녕"}, headers=token(c, "u", "operator")).status_code
+            == 200
+        )

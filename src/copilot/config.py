@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="COPILOT_", env_file=".env", extra="ignore")
     env: Literal["dev", "test", "prod"] = "dev"
     log_level: str = "INFO"
+    metrics_enabled: bool = True
     llm_profile: str = "fake"
     providers_file: Path = Path("config/providers.yaml")
     database_url: str = "postgresql+psycopg://copilot:copilot@localhost:5432/copilot"

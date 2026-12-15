@@ -10,6 +10,7 @@ from jsonschema.exceptions import SchemaError
 from pydantic import BaseModel, model_validator
 
 from copilot.llm.types import ToolSpec
+from copilot.metrics import ChatMetrics
 from copilot.tools.numbers import extract_numbers
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ class ToolContext:
     user_id: str
     roles: tuple[str, ...]
     request_id: str = ""
+    metrics: ChatMetrics | None = None
 
 
 class Tool(Protocol):
