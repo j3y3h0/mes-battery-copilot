@@ -11,6 +11,7 @@ from uuid import uuid4
 from copilot.llm.types import ChatMessage, ChatResult, ToolCall, ToolSpec
 
 _CELL = re.compile(r"\b(?:셀\s*)?([A-Z]{1,3}\d{4,}[-\w]*)")
+_EQUIPMENT = re.compile(r"(?<![A-Z0-9-])((?:CHG|AGR|OCV|GRD)-[0-9]+|DEG-EXT)(?![A-Z0-9-])", re.I)
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _EVIDENCE_LINE = re.compile(r"^\[((?:doc|mes):[^\]]+)\]\s*(.+)$")
 # 공백을 제거한 질문에서 실행 동사를 찾는다. 승인 주체·처리 이력 등은 조회 대상이다.
@@ -62,6 +63,12 @@ def _plan(question: str, tools: set[str]) -> list[ToolCall]:
         if name in tools and all(c.name != name for c in calls):
             calls.append(ToolCall(id=uuid4().hex[:8], name=name, arguments=args))
 
+    compact = "".join(q.split())
+    if any(word in compact for word in ("상태", "활성알람", "통신지연", "현재알람")) and (
+        equipment := _EQUIPMENT.search(question)
+    ):
+        add("mes_equipment_status", {"equipmentId": equipment[1].upper()})
+
     if cell := _CELL.search(question):
         add("mes_trace_cell", {"cellId": cell[1]})
     for words, name in _MES_RULES:
@@ -71,7 +78,10 @@ def _plan(question: str, tools: set[str]) -> list[ToolCall]:
                 add(name, {"day": day[0] if day else "2026-12-01"})
             else:
                 add(name, {})
-    if any(w in q for w in _DOC_WORDS) or "누가승인" in "".join(q.split()) or not calls:
+    # 활성 알람 개수만 묻는 경우에는 알람 매뉴얼을 섞지 않는다.
+    status_requested = any(c.name == "mes_equipment_status" for c in calls)
+    needs_docs = any(w in q for w in _DOC_WORDS if w != "알람" or not status_requested)
+    if needs_docs or "누가승인" in compact or not calls:
         add("search_documents", {"query": question, "top_k": 3})
     return calls
 

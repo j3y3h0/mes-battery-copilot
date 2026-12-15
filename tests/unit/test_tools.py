@@ -114,6 +114,7 @@ async def test_doc_search_uses_ctx_roles() -> None:
 async def test_fake_mes_tools_return_grounded_evidence() -> None:
     tools = {t.spec.name: t for t in fake_mes_tools()}
     assert set(tools) == {
+        "mes_equipment_status",
         "mes_trace_cell",
         "mes_defect_spike",
         "mes_downtime_pareto",
@@ -121,7 +122,11 @@ async def test_fake_mes_tools_return_grounded_evidence() -> None:
         "mes_spc_alarms",
         "mes_daily_report",
     }
-    args = {"mes_trace_cell": {"cellId": "C-1"}, "mes_daily_report": {"day": "2026-12-01"}}
+    args = {
+        "mes_equipment_status": {"equipmentId": "CHG-03"},
+        "mes_trace_cell": {"cellId": "C-1"},
+        "mes_daily_report": {"day": "2026-12-01"},
+    }
     for name, tool in tools.items():
         result = await tool.run(args.get(name, {}), CTX)
         assert result.ok and result.evidence, name
@@ -148,7 +153,7 @@ def test_parse_mes_answer_formats() -> None:
 async def test_mes_tools_default_is_fake() -> None:
     async with AsyncExitStack() as stack:
         tools = await mes_tools(Settings(env="test"), stack)
-    assert len(tools) == 6
+    assert len(tools) == 7
 
 
 async def test_mcp_adapter_registers_read_only_only() -> None:
