@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 type Role = Literal["system", "user", "assistant", "tool"]
 
@@ -23,6 +23,14 @@ class ChatMessage(BaseModel):
     tool_calls: list[ToolCall] | None = None
     tool_call_id: str | None = None
     name: str | None = None
+
+
+class HistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+    def to_message(self) -> ChatMessage:
+        return ChatMessage(role=self.role, content=self.content)
 
 
 class Usage(BaseModel):

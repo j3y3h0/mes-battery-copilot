@@ -231,7 +231,7 @@ async def _run_item(
     ctx = ToolContext(user_id=f"eval-{item.role}", roles=(item.role,), request_id=item.id)
     start = perf_counter()
     try:
-        result = await agent.run(item.question, ctx)
+        result = await agent.run(item.question, ctx, [turn.to_message() for turn in item.history])
         error = None
     except Exception as exc:  # 평가는 한 문항 실패로 멈추지 않는다
         result, error = None, f"{type(exc).__name__}: {exc}"

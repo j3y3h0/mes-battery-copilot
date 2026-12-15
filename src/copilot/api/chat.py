@@ -13,17 +13,12 @@ from copilot.agent.loop import Agent, AgentResult
 from copilot.api.auth import Principal, get_principal, require_role
 from copilot.audit import AuditRecord, AuditSink, safe_write
 from copilot.llm.base import LLMError, LLMTimeout
-from copilot.llm.types import ChatMessage
+from copilot.llm.types import HistoryItem
 from copilot.logging import request_id
 from copilot.tools.base import ToolContext
 
 router = APIRouter(prefix="/v1", tags=["chat"])
 MAX_QUESTION = 2000
-
-
-class HistoryItem(BaseModel):
-    role: str = Field(pattern="^(user|assistant)$")
-    content: str = Field(max_length=MAX_QUESTION * 2)
 
 
 class ChatRequest(BaseModel):
@@ -81,7 +76,7 @@ async def chat(
 ) -> dict[str, Any] | StreamingResponse:
     agent: Agent = request.app.state.agent
     ctx = ToolContext(user_id=principal.user_id, roles=principal.roles, request_id=request_id.get())
-    history = [ChatMessage(role=h.role, content=h.content) for h in body.history]  # type: ignore[arg-type]
+    history = [h.to_message() for h in body.history]
     start = perf_counter()
     if not body.stream:
         try:

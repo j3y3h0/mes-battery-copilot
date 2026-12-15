@@ -13,8 +13,8 @@ def test_eval_pipeline_runs_without_leaks(database_url: str) -> None:
     settings = Settings(env="test", database_url=database_url, llm_profile="fake")
     items = load_golden(Path("eval/golden.yaml"), Path("corpus"))
     summary, results, env = run_db(run_eval(settings, items, Path("corpus")))
-    assert summary.n == 30 and summary.errors == 0
+    assert summary.n == 100 and summary.errors == 0
     assert summary.permission_leaks == 0
     assert summary.guard_pass_rate == 1.0
     assert env["model"] == "demo-rules"
-    assert len(results) == 30
+    assert len(results) == 100

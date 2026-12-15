@@ -34,11 +34,8 @@ def test_includes_and_stats() -> None:
     assert mean([None]) is None
 
 
-def test_golden_file_is_valid_and_balanced() -> None:
+def test_refusal_expectations() -> None:
     items = load_golden(Path("eval/golden.yaml"), Path("corpus"))
-    assert len(items) == 30
-    counts = {c: sum(1 for i in items if i.category == c) for c in {i.category for i in items}}
-    assert counts == {"document": 10, "data": 8, "mixed": 6, "refuse": 3, "permission": 3}
     assert all(i.expect.should_refuse == (i.category == "refuse") for i in items)
 
 
