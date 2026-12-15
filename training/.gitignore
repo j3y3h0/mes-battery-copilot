@@ -1,0 +1,7 @@
+/data/generated/
+/outputs/
+/predictions/
+/adapters/
+*.safetensors
+*.bin
+*.pt

@@ -34,7 +34,8 @@ curl -s -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'con
 | 문서 | 내용 |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 전체 구성·질문 순서도, 모듈 책임, 경계(Protocol) |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록(ADR-001~013) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록(ADR-001~014) |
+| [training/README.md](training/README.md) | 가상 8D 보고서 구조화 실험과 채점 방법 |
 | [docs/EVAL.md](docs/EVAL.md) | 골든셋·지표·기준선 결과 |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | 배포 프로필, 클라우드→사내 전환, 폐쇄망 반입 |
 | [docs/SIZING.md](docs/SIZING.md) | GPU 사이징 계산식과 실측 칸 |

@@ -1,0 +1,16 @@
+# GPU 환경에서 기반 모델과 토크나이저의 로컬 경로를 지정한다.
+model_name_or_path: ""
+train_file: data/generated/train.jsonl
+validation_file: data/generated/validation.jsonl
+output_dir: outputs/8d-lora
+seed: 42
+task_type: CAUSAL_LM
+target_modules: [q_proj, v_proj]
+r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+learning_rate: 0.0002
+num_train_epochs: 3
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+max_length: 2048

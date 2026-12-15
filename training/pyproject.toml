@@ -1,0 +1,9 @@
+[project]
+name = "copilot-8d-experiment"
+version = "0.1.0"
+requires-python = ">=3.12"
+description = "가상 8D 보고서 구조화 실험의 데이터 생성과 평가"
+dependencies = []
+
+[tool.uv]
+package = false

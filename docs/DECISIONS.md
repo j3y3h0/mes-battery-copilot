@@ -113,3 +113,11 @@
 - 대안 — HTTP 미들웨어만으로는 스트리밍의 최종 결과와 재시도를 구별하기 어렵다.
 - 결과 — 외부 의존성 없이 앱마다 메모리에 보관한다. 재시작하면 초기화되므로 인스턴스별로 수집한다.
 - 코드: `src/copilot/metrics.py`, `src/copilot/api/chat.py`, `src/copilot/agent/loop.py`
+
+## ADR-014 · 8D 추출 실험과 서빙 환경 분리
+
+- 맥락 — 기존 8D 보고서의 근본 원인과 홀드 수량을 구조화하는 능력을 비교하려 한다.
+- 결정 — 별도 uv 프로젝트에서 합성 데이터 생성과 채점에 표준 라이브러리만 사용한다. GPU 학습 환경은 따로 준비한다.
+- 대안 — 비가동 사유 분류도 가능하지만 8D 추출은 숫자와 텍스트의 정확도를 따로 확인할 수 있다.
+- 결과 — 서비스 의존성과 CI에 GPU 패키지가 필요 없다. 합성 사례의 점수를 현장 문서 성능으로 일반화할 수 없다.
+- 코드: `training/data/make_dataset.py`, `training/eval/score.py`, `training/configs/lora.yaml`
