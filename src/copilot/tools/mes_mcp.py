@@ -1,4 +1,4 @@
-"""MES 조회 도구. 실제로는 MES 저장소의 `Mes.Mcp`(stdio MCP 서버, 조회 전용 도구 6개)에 붙는다(ADR-008).
+"""MES 조회 도구. 실제로는 MES 저장소의 `Mes.Mcp`(stdio MCP 서버, 조회 전용 도구 7개)에 붙는다(ADR-008).
 
 - 도구 목록·인자 스키마는 MCP `list_tools` 결과를 그대로 쓴다(하드코딩하지 않는다).
 - `readOnlyHint` 가 참인 도구만 등록한다. 쓰기 도구는 서버가 내놓아도 에이전트에 주지 않는다.
@@ -92,6 +92,8 @@ class McpToolAdapter:
                 result = await self.client.call(self.remote_name, args)
             text = "\n".join(c.text for c in result.content if isinstance(c, mcp_types.TextContent))
             if result.is_error:
+                if "equipment_not_found:" in text:
+                    return ToolResult.failure("현황판에 없는 설비입니다")
                 if "MES API 401 " in text or "MES API 403 " in text:
                     return ToolResult.failure("mes_service_auth")
                 if any(code in text for code in ("MES API 400 ", "MES API 404 ", "MES API 422 ")):
@@ -150,6 +152,23 @@ def _answer(tool: str, path: str, sentences: list[dict[str, Any]], caution: str 
     if caution:
         body["caution"] = caution
     return json.dumps(body, ensure_ascii=False)
+
+
+def _equipment_status(args: dict[str, Any]) -> str:
+    return _answer(
+        "equipment_status",
+        "/api/v1/dashboard",
+        [
+            _s(
+                "equipment",
+                "설비 CHG-03 현황판 상태 Alarm, 활성 알람 1건, 통신 지연 없음.",
+                설비="CHG-03",
+                상태="Alarm",
+                활성알람="1",
+                통신지연="없음",
+            )
+        ],
+    )
 
 
 def _trace_cell(args: dict[str, Any]) -> str:
@@ -292,6 +311,12 @@ def _daily_report(args: dict[str, Any]) -> str:
 
 _FAKES: list[tuple[str, str, dict[str, Any], Any]] = [
     (
+        "equipment_status",
+        "설비 ID로 현황판의 상태, 활성 알람 수, 통신 지연 여부를 조회한다.",
+        {"equipmentId": {"type": "string", "description": "설비 ID"}},
+        _equipment_status,
+    ),
+    (
         "trace_cell",
         "셀 ID 로 역추적: 상태·등급·홀드, 거친 공정마다 설비·슬롯·레시피 버전·결과, "
         "화성 측정값(용량·OCV·IR).",
@@ -337,7 +362,7 @@ class FakeMesTool:
     read_only = True
 
     def __init__(self, name: str, description: str, properties: dict[str, Any], handler: Any) -> None:
-        required = [k for k in properties if k in {"cellId", "day"}]
+        required = [k for k in properties if k in {"cellId", "day", "equipmentId"}]
         self.remote_name = name
         self.handler = handler
         self.spec = ToolSpec(
@@ -347,6 +372,8 @@ class FakeMesTool:
         )
 
     async def run(self, args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+        if self.remote_name == "equipment_status" and args.get("equipmentId") != "CHG-03":
+            return ToolResult.failure("가상 현황판에 없는 설비입니다")
         content, evidence = parse_mes_answer(self.remote_name, self.handler(args))
         return ToolResult(ok=True, content=content, evidence=evidence)
 

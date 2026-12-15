@@ -127,3 +127,9 @@ docker compose --profile dev up --build
 ```
 
 마이그레이션 → 문서 적재 → API 순으로 뜬다. 사내 GPU 서버(`onprem`: vLLM + 임베딩 서버)와 노트북 시연(`demo`: Ollama) 프로필, 클라우드→사내 전환 체크리스트, 폐쇄망 반입 절차는 [docs/DEPLOY.md](docs/DEPLOY.md), GPU 사이징 틀은 [docs/SIZING.md](docs/SIZING.md).
+
+### 설비 상태 확인
+
+“CHG-03 현재 상태 알려줘”로 현황판 상태, 활성 알람 건수와 통신 지연 여부를 조회한다.
+단독 데모는 고정된 CHG-03 한 건만 제공한다. Formation의 `equipment_status` 도구와 연동하면 선택한 가상 공장의 현황판을 조회한다.
+통신이 지연되면 마지막으로 수집한 상태일 수 있다. 알람의 원인과 조치는 별도로 확인한다.

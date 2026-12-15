@@ -277,3 +277,29 @@ def test_mes_failure_stops_answer_generation(
         assert "event: done" not in stream and "event: token" not in stream
     restored = client.post("/v1/chat", json=body, headers=headers)
     assert restored.status_code == 200 and restored.json()["evidence"]
+
+
+@pytest.mark.parametrize("question", ["chg-03 현재 상태 알려줘", "CHG-03 활성 알람 몇 건이야?"])
+def test_equipment_status(client: TestClient, question: str) -> None:
+    body = client.post(
+        "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": question}
+    ).json()
+    assert [t["name"] for t in body["tool_calls"]] == ["mes_equipment_status"]
+    assert body["guard"]["passed"] and not body["fallback_used"]
+    assert "활성 알람 1건" in body["answer"]
+    assert "[근거: mes:equipment_status#0]" in body["answer"]
+
+
+def test_unknown_equipment_does_not_borrow_status(client: TestClient) -> None:
+    body = client.post(
+        "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": "CHG-039 상태 알려줘"}
+    ).json()
+    assert not body["tool_calls"][0]["ok"]
+    assert not body["evidence"] and "Alarm" not in body["answer"]
+
+
+def test_status_does_not_hide_other_metrics(client: TestClient) -> None:
+    body = client.post(
+        "/v1/chat", headers=token(client, "demo", "supervisor"), json={"question": "CHG-03 상태와 OEE 알려줘"}
+    ).json()
+    assert [t["name"] for t in body["tool_calls"]] == ["mes_equipment_status", "mes_oee"]
