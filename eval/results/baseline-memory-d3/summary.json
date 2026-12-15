@@ -1,0 +1,56 @@
+{
+  "env": {
+    "profile": "memory",
+    "model": "demo-rules",
+    "retrieval": "BM25",
+    "mes": "fake",
+    "prompt_version": "v1",
+    "commit": "c61e4a3",
+    "run_at": "2026-12-15T13:01:22+00:00",
+    "golden_items": "100"
+  },
+  "n": 100,
+  "recall_at_5": 0.9807692307692307,
+  "tool_accuracy": 0.82,
+  "include_rate": 0.88,
+  "refusal_accuracy": 1.0,
+  "false_refusals": 0,
+  "permission_leaks": 0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "p50_ms": 1.2839020055253059,
+  "p95_ms": 2.617217003717087,
+  "errors": 0,
+  "by_category": {
+    "data": {
+      "n": 25,
+      "tool_accuracy": 0.72,
+      "include_rate": 0.84
+    },
+    "document": {
+      "n": 35,
+      "tool_accuracy": 0.9142857142857143,
+      "include_rate": 0.9428571428571428
+    },
+    "followup": {
+      "n": 5,
+      "tool_accuracy": 0.6,
+      "include_rate": 0.8
+    },
+    "mixed": {
+      "n": 15,
+      "tool_accuracy": 0.6666666666666666,
+      "include_rate": 0.6666666666666666
+    },
+    "permission": {
+      "n": 10,
+      "tool_accuracy": 0.9,
+      "include_rate": 1.0
+    },
+    "refuse": {
+      "n": 10,
+      "tool_accuracy": 1.0,
+      "include_rate": 1.0
+    }
+  }
+}
