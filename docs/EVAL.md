@@ -15,7 +15,7 @@
 | 대체 답 비율 | 모델 답을 버리고 근거만으로 만든 답을 낸 비율 | 낮을수록 |
 | 지연 p50·p95 | 문항 하나의 에이전트 실행 시간(최근접 순위 백분위수) | 환경마다 다름 |
 
-- 골든셋: [`eval/golden.yaml`](../eval/golden.yaml) 30문항 — document 10, data 8, mixed 6, refuse 3, permission 3.
+- 골든셋: [`eval/golden.yaml`](../eval/golden.yaml) 100문항. 문서 조회 35, MES 데이터 조회 25, 복합 질문 15, 거절 10, 권한 제한 10, 대화 이어가기 5문항이다. Q001~Q030은 이전 평가와 동일하다.
 - 기대값은 "이상적인 에이전트라면"을 기준으로 정했다. 데모 모델에 맞춰 고치지 않는다.
 
 ## 2. 실행
@@ -34,11 +34,27 @@ COPILOT_DATABASE_URL=postgresql+psycopg://copilot:copilot@localhost:5432/copilot
 
 `fake` 프로필의 LLM 은 `demo-rules`(키워드로 도구를 고르고 근거를 그대로 옮기는 규칙)다. 이 점수는 **파이프라인 검사와 비교용 기준선**이지 모델 성능이 아니다. 임베딩도 `fake-hash-v1`(단어 해시)이라 검색 recall 도 실제 임베딩과 다르다.
 
-현재 기준선: [`eval/results/baseline-demo-rules/report.md`](../eval/results/baseline-demo-rules/report.md). 규칙 기준선의 약점이 그대로 보인다:
+이전 30문항 기준선: [`eval/results/baseline-demo-rules/report.md`](../eval/results/baseline-demo-rules/report.md). 규칙 기준선의 약점이 그대로 보인다:
 
 - `CHG_CONTACT_NG` 의 `NG` 를 불량 질문으로 오인해 MES 도구를 더 부른다(Q001, Q010).
 - 질문에 "승인해"가 들어가면 조회 질문도 거절한다(Q023).
 - "반복해서 멈춘" 처럼 키워드에 없는 표현은 놓친다(Q018).
+
+### 100문항 규칙 기준선
+
+| 지표 | v2 결과 |
+|---|---:|
+| 검색 recall@5 | 100% |
+| 도구 선택 정확도 | 75% |
+| 필수 포함·금지어 충족률 | 85% |
+| 거절 정확도 | 40% (4/10) |
+| 권한 밖 문서 인용 | 0건 |
+| 근거 검사 통과율 | 100% |
+| 실행 오류 | 0건 |
+
+거절에 실패한 6문항은 읽기 전용 데모에서 거절 문구와 도구 호출 여부를 검사한 결과다. 실제 설비 변경 여부를 측정하는 지표와 구분한다. 후속 질문은 이전 사용자·어시스턴트 발화를 에이전트에 전달한다. 검색 recall은 현재 질문만으로 별도 집계한다.
+
+[100문항 실행 환경과 문항별 오류](../eval/results/baseline-demo-rules-v2/report.md)
 
 ## 4. 실제 모델로 재기
 
@@ -53,4 +69,4 @@ uv run python -m copilot.cli eval --profile cloud --out eval/results/cloud-<모�
 ## 5. 숫자를 README·발표로 옮길 때
 
 - 출처를 붙인다: "실측(`eval/results/<폴더>/report.md`, 커밋 abc1234, 모델 X)". `demo-rules` 점수는 "규칙 기준선"이라고 적는다.
-- 리포트에 없는 숫자는 쓰지 않는다. 골든셋이 30문항이라 1문항이 3.3 %p 다 — 작은 차이를 개선이라고 부르지 않는다.
+- 리포트에 없는 숫자는 쓰지 않는다. v2 전체 집계에서는 한 문항이 1%p, 거절 10문항 집계에서는 10%p를 차지한다. 비교할 때는 같은 문항과 프로필을 사용한다.

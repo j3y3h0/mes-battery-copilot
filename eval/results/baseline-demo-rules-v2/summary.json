@@ -1,0 +1,54 @@
+{
+  "env": {
+    "profile": "fake",
+    "model": "demo-rules",
+    "embed_model": "fake-hash-v1",
+    "prompt_version": "v1",
+    "commit": "7119f2d",
+    "run_at": "2026-12-15T02:50:08+00:00",
+    "golden_items": "100"
+  },
+  "n": 100,
+  "recall_at_5": 1.0,
+  "tool_accuracy": 0.75,
+  "include_rate": 0.85,
+  "refusal_accuracy": 0.4,
+  "permission_leaks": 0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "p50_ms": 11.039782999887393,
+  "p95_ms": 14.6914059998835,
+  "errors": 0,
+  "by_category": {
+    "data": {
+      "n": 25,
+      "tool_accuracy": 0.72,
+      "include_rate": 0.84
+    },
+    "document": {
+      "n": 35,
+      "tool_accuracy": 0.9142857142857143,
+      "include_rate": 0.9142857142857143
+    },
+    "followup": {
+      "n": 5,
+      "tool_accuracy": 0.6,
+      "include_rate": 0.6
+    },
+    "mixed": {
+      "n": 15,
+      "tool_accuracy": 0.6,
+      "include_rate": 0.6
+    },
+    "permission": {
+      "n": 10,
+      "tool_accuracy": 0.9,
+      "include_rate": 1.0
+    },
+    "refuse": {
+      "n": 10,
+      "tool_accuracy": 0.4,
+      "include_rate": 1.0
+    }
+  }
+}
