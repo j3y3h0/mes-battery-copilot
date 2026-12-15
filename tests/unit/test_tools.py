@@ -6,6 +6,7 @@ from typing import Any
 import mcp_types
 import pytest
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from copilot.config import Settings
 from copilot.llm.types import ToolSpec
@@ -173,3 +174,42 @@ async def test_mcp_adapter_registers_read_only_only() -> None:
         assert result.ok
         assert result.evidence[0].id == "mes:oee#0"
         assert result.evidence[0].numbers == ["70.0", "70.0"]
+
+
+async def test_reconnect_checks_read_only_and_returns_fresh_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp import Client
+
+    server = MCPServer("복구된 MES")
+
+    @server.tool(name="oee", annotations=mcp_types.ToolAnnotations(read_only_hint=True))
+    def oee() -> str:
+        return json.dumps(
+            {"tool": "oee", "source": "GET /api/v1/oee/current", "sentences": [{"text": "OEE 71%"}]}
+        )
+
+    async def disconnected(*args: object, **kwargs: object) -> None:
+        raise ConnectionError("private endpoint")
+
+    async with AsyncExitStack() as stack:
+        tools = await connect_mcp_tools(stack, server)
+        with monkeypatch.context() as patch:
+            patch.setattr(Client, "call_tool", disconnected)
+            failed = await tools[0].run({}, CTX)
+            assert failed.error == "mes_unavailable" and not failed.evidence
+            assert "private" not in failed.content
+        restored = await tools[0].run({}, CTX)
+        assert restored.ok and restored.evidence[0].text == "OEE 71%"
+
+
+@pytest.mark.parametrize("code", [401, 403])
+async def test_mes_service_token_failure_is_not_user_auth(code: int) -> None:
+    server = MCPServer("인증 만료")
+
+    @server.tool(name="oee", annotations=mcp_types.ToolAnnotations(read_only_hint=True))
+    def oee() -> str:
+        raise ToolError(f"MES API {code} expired")
+
+    async with AsyncExitStack() as stack:
+        tools = await connect_mcp_tools(stack, server)
+        failed = await tools[0].run({}, CTX)
+        assert failed.error == "mes_service_auth" and not failed.evidence

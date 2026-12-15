@@ -28,6 +28,10 @@ STREAM_PIECE = 24
 FALLBACK_CHARS = 220
 
 
+class MesQueryError(Exception):
+    """MES 장애를 근거 없음으로 오인하지 않도록 답변 생성을 중단한다."""
+
+
 class ToolCallRecord(BaseModel):
     name: str
     arguments: dict[str, Any]
@@ -121,6 +125,8 @@ class Agent:
                         name = call.name if call.name in self.registry else "unknown"
                         ctx.metrics.tools[name, record.ok] += 1
                     yield AgentEvent(type="tool_end", data=record.model_dump())
+                    if record.error in ("mes_unavailable", "mes_service_auth"):
+                        raise MesQueryError(record.error)
                     messages.append(
                         ChatMessage(role="tool", tool_call_id=call.id, name=call.name, content=content)
                     )

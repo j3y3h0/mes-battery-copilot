@@ -102,3 +102,11 @@ RS256을 쓰는 발급자는 `COPILOT_JWT_ALGORITHMS=["RS256"]`과 `COPILOT_JWT_
 and
 (sum(increase(copilot_chat_requests_total{job="copilot",result=~"success|fallback"}[5m])) >= 20)
 ```
+
+## MES 조회 장애 복구
+
+일반 채팅은 HTTP 503의 detail, 스트리밍은 error 이벤트의 error 필드로 아래 코드를 반환한다. 실패한 요청에는 최종 답변이 없다.
+
+- `mes_unavailable`이면 MES API와 MCP 프로세스 상태를 확인하고 복구 후 질문을 다시 보낸다. 전송 실패 이후 새 연결에서는 읽기 전용 도구 목록을 확인한다. 연결 초기화 단계에서 실패했다면 Copilot을 다시 시작한다.
+- `mes_service_auth`이면 운영자가 조회용 서비스 토큰의 만료와 권한을 점검하고 새 토큰을 주입해 Copilot을 재시작한다. 로컬 통합 데모는 종료 후 같은 명령으로 다시 실행한다.
+- 채팅 API 자체가 HTTP 401이면 사용자 세션이 유효하지 않으므로 MES에 다시 로그인한다. HTTP 403이면 계정의 역할 매핑을 확인한다.

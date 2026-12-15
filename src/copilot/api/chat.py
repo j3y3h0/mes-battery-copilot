@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from copilot.agent.loop import Agent, AgentResult
+from copilot.agent.loop import Agent, AgentResult, MesQueryError
 from copilot.api.auth import Principal, get_principal, require_role
 from copilot.audit import AuditRecord, AuditSink, safe_write
 from copilot.llm.base import LLMError, LLMTimeout
@@ -60,7 +60,9 @@ async def _audit(
     await safe_write(request.app.state.audit, record)
 
 
-def _http_error(exc: LLMError) -> HTTPException:
+def _http_error(exc: LLMError | MesQueryError) -> HTTPException:
+    if isinstance(exc, MesQueryError):
+        return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
     if isinstance(exc, LLMTimeout):
         return HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, detail="llm_timeout")
     return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="llm_unavailable")
@@ -95,7 +97,7 @@ async def chat(
             await _audit(request, principal, body.question, result, (perf_counter() - start) * 1000)
             outcome = "fallback" if result.fallback_used else "success"
             return _response(result)
-        except LLMError as exc:
+        except (LLMError, MesQueryError) as exc:
             raise _http_error(exc) from exc
         finally:
             record(outcome)
@@ -113,7 +115,7 @@ async def chat(
                 yield _sse(event.type, event.data)
             else:
                 raise AssertionError("done 이벤트 없이 끝남")
-        except LLMError as exc:
+        except (LLMError, MesQueryError) as exc:
             final = _sse("error", {"error": _http_error(exc).detail})
         finally:
             record(outcome)
