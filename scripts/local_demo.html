@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MES Copilot · 로컬 더미</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f1f5f8;color:#142e46;font:16px/1.65 system-ui,sans-serif;margin:0}
+main{max-width:760px;margin:6vh auto;padding:20px}
+small{color:#086454;font-weight:700;letter-spacing:.04em}
+h1{margin:6px 0;font-size:clamp(28px,6vw,40px)}
+form,section{background:white;padding:clamp(16px,4vw,28px);border:1px solid #d6e1e8;border-radius:14px;margin:20px 0}
+select,textarea,button{font:inherit;padding:9px 14px;border:1px solid #9bb2c2;border-radius:8px;color:inherit;background:white}
+textarea{width:100%;resize:vertical;margin:12px 0}
+button{background:#125a55;color:white;cursor:pointer}
+button:disabled{opacity:.55}
+label{font-weight:600}
+select{margin-left:10px}
+section{overflow-wrap:anywhere}
+#answer{white-space:pre-wrap}
+summary{cursor:pointer;color:#125a55}
+</style>
+<main>
+<small>가상 화성 공장 · 로컬 더미</small>
+<h1>MES Copilot</h1>
+<p>규칙 기반 데모입니다. 역할을 바꿔서 검색되는 문서를 비교해 보세요. 서버를 종료하면 기록이 사라집니다.</p>
+<form>
+<label>역할<select id="role"><option value="quality">품질 담당자</option><option value="operator">작업자</option><option value="supervisor">반장</option></select></label>
+<textarea id="question" aria-label="현장 질문" rows="3" required maxlength="2000">CHG-03 용량 미달 8D 근본 원인은?</textarea>
+<button>질문 보내기</button>
+</form>
+<section aria-live="polite">
+<div id="answer">설비 조회 예시 · 현재 교대 설비별 OEE 알려줘</div>
+<div id="sources"></div>
+</section>
+</main>
+<script>
+const find = selector => document.querySelector(selector);
+async function post(url, body, token) {
+  const headers = {'Content-Type':'application/json'};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(url,{method:'POST',headers,body:JSON.stringify(body)});
+  if (!res.ok) throw new Error('요청 실패 (' + res.status + ')');
+  return res.json();
+}
+let revision = 0;
+find('#role').onchange = () => {
+  revision++;
+  find('#sources').replaceChildren();
+  find('#answer').textContent = '역할이 변경되었습니다. 다시 질문해 주세요.';
+};
+find('form').onsubmit = async event => {
+  event.preventDefault();
+  const current = ++revision;
+  const answer = find('#answer'), sources = find('#sources');
+  find('button').disabled = true;
+  sources.replaceChildren();
+  answer.textContent = '근거 확인 중…';
+  try {
+    const role = find('#role').value;
+    const question = find('#question').value;
+    const auth = await post('/v1/dev/token',{user_id:'demo',roles:[role]});
+    const result = await post('/v1/chat',{question},auth.access_token);
+    if (current !== revision) return;
+    answer.textContent = result.answer;
+    for (const item of result.evidence) {
+      const details = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = item.id + ' · ' + item.source;
+      details.append(title, item.text);
+      sources.append(details);
+    }
+  } catch (error) {
+    if (current === revision) answer.textContent = error.message;
+  } finally {
+    find('button').disabled = false;
+  }
+};
+</script>
+</html>

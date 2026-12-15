@@ -4,6 +4,31 @@
 
 가상 2차전지 화성 공정의 [배터리 화성 MES](https://github.com/j3y3h0/mes-battery-formation) 조회 데이터와 사내 절차서를 근거로, 현장 질문에 **근거 ID 를 단 답**을 내는 사내용 AI 코파일럿(FastAPI · RAG · 툴콜 에이전트)이다. 조치 결정과 승인은 사람이 한다.
 
+## 로컬 더미 채팅부터 시작하기
+
+Python 3.12와 uv가 필요하다. 저장소 루트에서 아래 명령을 실행하고 [로컬 채팅](http://127.0.0.1:5810/)을 연다.
+처음에는 패키지를 내려받는다. Docker, DB, API 키, 모델 설치, 문서 적재 명령은 필요 없다.
+
+```sh
+uv run --locked uvicorn scripts.local_demo:create_demo --factory --host 127.0.0.1 --port 5810
+```
+
+1. 품질 담당자로 기본 질문을 전송하고 8D 원문을 펼친다. 작업자로 바꿔 다시 전송하면 해당 보고서가 제외된다.
+2. “현재 교대 설비별 OEE 알려줘”를 입력하면 단독 모드에서는 고정된 가상 설비 값을 사용한다.
+3. [준비 상태](http://127.0.0.1:5810/readyz)에서 `mode`가 `memory`인지 확인한다. 종료는 Ctrl+C다.
+
+서버는 규칙 기반 모델, 로컬 문서 BM25 검색과 최근 1,000건의 메모리 감사 기록을 사용한다.
+재시작하면 기록이 초기화된다. 로컬 데모 설정은 .env를 읽지 않는다. 개발 토큰을 발급하므로 외부에 공개하지 않는다.
+
+**Formation 연동**은 위 단독 서버를 종료한 뒤 두 저장소를 같은 폴더에 나란히 놓고 Formation 루트에서 실행한다.
+[실행 방법과 개발 계획](https://github.com/j3y3h0/mes-battery-formation/blob/main/docs/LOCAL_DEMO.md)을 참고한다.
+
+```sh
+python scripts/local_demo.py --copilot ../mes-battery-copilot
+```
+
+[Formation 웹](http://127.0.0.1:5300/login)에서 로그인하면 MES의 가상 이력을 MCP로 조회한다. 이때 독립 채팅 화면과 개발 토큰 발급은 비활성화된다.
+
 ## 무엇을 보여 주나
 
 - **근거 검사**: 답의 숫자는 도구 근거에 있는 숫자만 허용하고, 숫자 문장마다 `[근거: ID]` 를 요구한다. 실패하면 한 번 다시 쓰고, 그래도 안 되면 근거 문장만으로 답한다([ADR-009](docs/DECISIONS.md)).
@@ -34,7 +59,7 @@ curl -s -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'con
 | 문서 | 내용 |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 전체 구성·질문 순서도, 모듈 책임, 경계(Protocol) |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록(ADR-001~014) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록(ADR-001~015) |
 | [training/README.md](training/README.md) | 가상 8D 보고서 구조화 실험과 채점 방법 |
 | [docs/EVAL.md](docs/EVAL.md) | 골든셋·지표·기준선 결과 |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | 배포 프로필, 클라우드→사내 전환, 폐쇄망 반입 |
@@ -53,18 +78,6 @@ uv run ruff check . && uv run pyright && uv run pytest
 ```
 
 통합 테스트(`-m integration`)는 pgvector 가 있는 PostgreSQL 이 필요하다(`docker compose --profile dev up -d db`).
-
-## Windows 로컬 더미 실행(DB·Docker 없이)
-
-S-1 이전부터 있던 최소 데모다. Python 에 포함된 SQLite 로 `.local/demo.sqlite3` 에 가상 설비 두 대를 만든다.
-
-```powershell
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-python -m uv sync --locked
-python -m uv run uvicorn scripts.local_demo:create_demo --factory --host 127.0.0.1 --port 8000
-```
-
-[설비 목록](http://127.0.0.1:8000/demo/equipment)에서 FM-101(가동), FM-102(점검)를 확인한다. 서버 배포 환경변수는 `.env.server.example` 을 기준으로 한다.
 
 ## DB 와 문서 적재(S-3·S-4)
 

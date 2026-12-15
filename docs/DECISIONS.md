@@ -121,3 +121,11 @@
 - 대안 — 비가동 사유 분류도 가능하지만 8D 추출은 숫자와 텍스트의 정확도를 따로 확인할 수 있다.
 - 결과 — 서비스 의존성과 CI에 GPU 패키지가 필요 없다. 합성 사례의 점수를 현장 문서 성능으로 일반화할 수 없다.
 - 코드: `training/data/make_dataset.py`, `training/eval/score.py`, `training/configs/lora.yaml`
+
+## ADR-015 · 로컬 채팅을 프로세스 메모리로 실행
+
+- 맥락 — ADR-003a의 SQLite 설비 예시에서는 채팅과 문서 접근 권한을 확인할 수 없었다.
+- 결정 — 기존 진입점에서 같은 API와 에이전트를 사용하고 모델, 검색기, 감사 기록만 더미용으로 구성한다. 단독 실행은 가상 도구, Formation 연동은 읽기 전용 MCP를 사용한다.
+- 대안 — PostgreSQL 컨테이너는 벡터 검색까지 재현하지만 로컬에서 DB 연결이 필요하다.
+- 결과 — 운영 설정과 분리하며 종료 시 상태를 폐기한다. 벡터 검색과 데이터 영속성은 별도 통합 테스트에서 확인한다.
+- 코드: `scripts/local_demo.py`, `scripts/local_demo.html`, `src/copilot/rag/memory.py`, `src/copilot/main.py`

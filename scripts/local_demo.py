@@ -1,39 +1,45 @@
-"""Windows 로컬 준비 상태를 확인하는 읽기 전용 더미 API."""
+"""DB 연결 없이 실제 채팅 API와 로컬 문서 검색을 실행한다."""
 
-import sqlite3
-from contextlib import closing
+import os
 from pathlib import Path
-from typing import Literal
+from secrets import token_urlsafe
+from typing import Self
 
 from fastapi import FastAPI
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from fastapi.responses import FileResponse
+from pydantic import SecretStr, model_validator
+from pydantic_settings import SettingsConfigDict
+
+from copilot.config import Settings
+from copilot.main import create_app
 
 
-class DemoSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="COPILOT_", env_file=".env", extra="ignore")
+class DemoSettings(Settings):
+    model_config = SettingsConfigDict(env_file=None)
 
-    env: Literal["dev", "test"] = "dev"
-    database_url: str = Field(default="sqlite:///./.local/demo.sqlite3", pattern=r"^sqlite:///.+")
+    @model_validator(mode="after")
+    def local_only(self) -> Self:
+        if self.env == "prod":
+            raise ValueError("운영 환경에서는 더미를 실행할 수 없습니다")
+        return self
 
 
 def create_demo() -> FastAPI:
-    settings = DemoSettings()
-    path = Path(settings.database_url.removeprefix("sqlite:///"))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute("CREATE TABLE IF NOT EXISTS demo_equipment (code TEXT PRIMARY KEY, status TEXT NOT NULL)")
-        db.executemany(
-            "INSERT INTO demo_equipment VALUES (?, ?) ON CONFLICT(code) DO NOTHING",
-            [("FM-101", "가동"), ("FM-102", "점검")],
-        )
+    settings = DemoSettings(
+        llm_profile="fake",
+        jwt_secret=SecretStr(os.environ.get("COPILOT_JWT_SECRET") or token_urlsafe(48)),
+        mes_mcp_enabled=os.environ.get("COPILOT_MES_MCP_ENABLED", "false").lower() == "true",
+    )
+    app = create_app(settings, demo_corpus=Path(__file__).resolve().parents[1] / "corpus")
 
-    app = FastAPI(title="가상 설비 조회 데모")
+    if not settings.external_auth:
+
+        @app.get("/", include_in_schema=False)
+        def home() -> FileResponse:
+            return FileResponse(Path(__file__).with_name("local_demo.html"))
 
     @app.get("/demo/equipment")
     def equipment() -> list[dict[str, str]]:
-        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-            rows = db.execute("SELECT code, status FROM demo_equipment ORDER BY code")
-            return [{"code": code, "status": status} for code, status in rows]
+        return [{"code": "FM-101", "status": "가동"}, {"code": "FM-102", "status": "점검"}]
 
     return app

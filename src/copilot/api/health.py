@@ -14,6 +14,10 @@ async def health() -> dict[str, str]:
 @router.get("/readyz")
 async def ready(request: Request, response: Response) -> dict[str, object]:
     ok = await request.app.state.llm.health()
+    if request.app.state.engine is None:
+        if not ok:
+            response.status_code = 503
+        return {"status": "ok" if ok else "unavailable", "mode": "memory", "checks": {"llm": ok}}
     checks = {"llm": ok, "db": await db_ready(request.app.state.engine)}
     ok = all(checks.values())
     if not ok:
