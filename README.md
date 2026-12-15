@@ -34,7 +34,7 @@ curl -s -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'con
 | 문서 | 내용 |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 전체 구성·질문 순서도, 모듈 책임, 경계(Protocol) |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록(ADR-001~011) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정 기록(ADR-001~012) |
 | [docs/EVAL.md](docs/EVAL.md) | 골든셋·지표·기준선 결과 |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | 배포 프로필, 클라우드→사내 전환, 폐쇄망 반입 |
 | [docs/SIZING.md](docs/SIZING.md) | GPU 사이징 계산식과 실측 칸 |
@@ -104,7 +104,7 @@ curl -sN -X POST localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H 'co
 - 응답: `answer`, `evidence`(근거 ID·출처·본문), `tool_calls`, `guard`(근거 검사 결과), `fallback_used`, `model`, `prompt_version`, `request_id`.
 - SSE 이벤트: `tool_start` → `tool_end` → `token`… → `done`(위 응답 전체). 오류는 `error`.
 - 역할: `operator`, `supervisor`, `quality`, `admin`. 8D 보고서는 `quality`·`admin` 만 검색된다. `GET /v1/audit` 는 `admin` 만.
-- `/v1/dev/token` 은 `COPILOT_ENV=prod` 에서 라우트가 없다.
+- `/v1/dev/token` 은 운영 또는 외부 인증 설정에서 라우트가 없다.
 
 ## 컨테이너로 실행(S-10)
 

@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request, Response
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from copilot.agent.loop import Agent
-from copilot.api.auth import dev_router
+from copilot.api.auth import dev_router, verification_key
 from copilot.api.chat import router as chat_router
 from copilot.api.health import router
 from copilot.audit import DbAuditSink
@@ -25,10 +25,13 @@ from copilot.tools.mes_mcp import mes_tools
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or get_settings()
 
+    jwt_key = verification_key(config)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging(config.log_level)
         app.state.settings = config
+        app.state.jwt_key = jwt_key
         app.state.clock = SystemClock()
         profile = load_profile(config.providers_file, config.llm_profile)
         app.state.llm = client = build_llm_client(profile)
@@ -54,7 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(lifespan=lifespan)
     app.include_router(router)
     app.include_router(chat_router)
-    if config.env != "prod":
+    if config.env != "prod" and not config.external_auth:
         app.include_router(dev_router)
 
     @app.middleware("http")

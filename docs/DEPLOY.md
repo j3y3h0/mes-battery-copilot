@@ -24,7 +24,7 @@ docker compose --profile demo up --build
 
 - 앱 컨테이너는 시작할 때 `alembic upgrade head` → `copilot.cli ingest`(멱등) → API 순으로 뜬다(`scripts/entrypoint.sh`). 임베딩 서버가 늦게 뜨는 환경이면 `COPILOT_INGEST_ON_START=false` 로 두고 따로 적재한다.
 - 앱은 비루트 사용자(uid 10001)로 돈다. API 는 `127.0.0.1:8000` 에만 연다(앞단 리버스 프록시·TLS 는 사내 표준을 따른다).
-- 운영(`COPILOT_ENV=prod`)에서는 `COPILOT_JWT_SECRET`(32자 이상)과 실제 PostgreSQL URL 이 없으면 시작하지 않고, 개발용 토큰 라우트가 없다.
+- 운영(`COPILOT_ENV=prod`)에서는 서명 검증 키와 실제 PostgreSQL URL 이 없으면 시작하지 않고, 개발용 토큰 라우트가 없다.
 
 ## 2. 클라우드 → 사내 모델 전환 체크리스트
 
@@ -59,3 +59,19 @@ docker compose --profile demo up --build
 | `/v1/chat` 503 `llm_unavailable` | 모델 서버 응답 | 모델 서버 복구 전까지 조회 화면(MES)으로 안내. 코파일럿이 없어도 MES 업무는 그대로다 |
 | 대체 답만 나옴 | 감사 로그 `guard_result.fallback_reason` | `guard_failed` 면 모델·프롬프트 문제, `max_steps` 면 도구 반복 호출 → 평가 리포트로 재현 |
 | 검색 결과 없음 | `copilot.cli search ... --role ...` | 적재 여부(`ingest`), 역할 권한(`acl_roles`) 확인 |
+
+## MES 로그인 연동
+
+현재 화성 MES의 설정 예시다. MES의 `Mes__Auth__SigningKey`와 동일한 무작위 비밀값을 `COPILOT_JWT_SECRET`에 비밀 관리 시스템으로 주입한다. 최소 32자이며 개발 기본키는 사용할 수 없다. 데모 스크립트가 매번 만드는 임시 키를 쓸 때는 두 서비스에 동일한 키를 전달해야 한다.
+
+```dotenv
+COPILOT_JWT_ALGORITHMS=["HS256"]
+COPILOT_JWT_ISSUER=mes-formation
+COPILOT_JWT_AUDIENCE=mes-formation
+COPILOT_JWT_ROLE_CLAIM=http://schemas.microsoft.com/ws/2008/06/identity/claims/role
+COPILOT_JWT_ROLE_MAP={"Operator":"operator","Supervisor":"supervisor","Quality":"quality","Admin":"admin"}
+```
+
+기본 역할 클레임은 `roles`다. 위 매핑은 MES의 `Maintenance` 단독 계정을 차단한다. 해당 역할의 문서 접근 정책을 정한 뒤 필요한 경우에만 매핑을 추가한다. 외부 인증 설정 시 개발용 토큰 경로가 닫히므로 MES 로그인 응답의 `accessToken`을 Bearer 토큰으로 보내 `POST /v1/chat`을 호출한다.
+
+RS256을 쓰는 발급자는 `COPILOT_JWT_ALGORITHMS=["RS256"]`과 `COPILOT_JWT_PUBLIC_KEY_PATH`에 읽기 전용 PEM 공개키 파일 경로를 설정한다. 발급자, 수신자, 역할 이름도 실제 발급자에 맞춘다. 키 교체 절차는 [ADR-012](DECISIONS.md)를 따른다.
