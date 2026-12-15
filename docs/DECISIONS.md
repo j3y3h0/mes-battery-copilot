@@ -160,3 +160,4 @@
 - 결정. 설비 ID와 상태 조회 의도가 함께 있는 질문에 읽기 전용 `equipment_status`를 호출한다. 단독 데모에는 CHG-03만 등록한다.
 - 대안. 비가동 집계에서 현재 상태를 추론하면 해제된 알람을 활성으로 판단할 수 있다.
 - 결과. 통신 지연 여부를 함께 인용하며 미등록 설비에는 다른 설비의 수치를 사용하지 않는다.
+- 코드: `src/copilot/llm/demo.py`, `src/copilot/tools/mes_mcp.py`, `tests/unit/test_api_chat.py`
