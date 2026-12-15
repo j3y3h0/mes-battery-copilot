@@ -7,7 +7,7 @@ from typing import Any, Protocol, Self
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
-from pydantic import BaseModel, model_validator
+from pydantic import AwareDatetime, BaseModel, model_validator
 
 from copilot.llm.types import ToolSpec
 from copilot.metrics import ChatMetrics
@@ -20,6 +20,7 @@ class Evidence(BaseModel):
     id: str  # 예: "mes:defect_spike#0", "doc:1a2b3c4d"
     source: str  # 예: "GET /api/v1/insights/defects", "corpus/sop_contact_ng.md#3. 조치 순서"
     text: str  # 사람이 읽는 근거 문장 또는 값
+    as_of: AwareDatetime | None = None  # MES 현황판 조회 시각 또는 품질 집계 종료 시각
     numbers: list[str] = []  # 근거에 들어 있는 숫자 토큰. 비워 두면 text 에서 뽑는다.
 
     @model_validator(mode="after")

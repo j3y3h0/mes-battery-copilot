@@ -11,6 +11,7 @@ import json
 import logging
 import os
 from contextlib import AsyncExitStack
+from datetime import datetime
 from typing import Any
 
 import mcp_types
@@ -36,11 +37,19 @@ def parse_mes_answer(tool: str, text: str) -> tuple[str, list[Evidence]]:
     except (ValueError, KeyError, TypeError):
         item = Evidence(id=f"mes:{tool}#0", source=f"mes.{tool}", text=text)
         return f"[{item.id}] {text}", [item]
+    as_of = None
+    if tool in {"equipment_status", "defect_spike"} and answer.get("asOf") is not None:
+        raw = answer["asOf"]
+        if not isinstance(raw, str):
+            raise ValueError("MES 근거 시각 형식 오류")
+        as_of = datetime.fromisoformat(raw)
+        if as_of.tzinfo is None:
+            raise ValueError("MES 근거 시각에 시간대가 없습니다")
     evidence = []
     for i, sentence in enumerate(sentences):
         pairs = ", ".join(f"{e['key']}={e['value']}" for e in sentence.get("evidence", []))
         text = f"{sentence['text']} (근거: {pairs})" if pairs else sentence["text"]
-        evidence.append(Evidence(id=f"mes:{tool}#{i}", source=source, text=text))
+        evidence.append(Evidence(id=f"mes:{tool}#{i}", source=source, text=text, as_of=as_of))
     lines = [f"[{e.id}] {e.text}" for e in evidence] or ["(해당 기간 결과 없음)"]
     if caution := answer.get("caution"):
         lines.append(f"주의: {caution}")

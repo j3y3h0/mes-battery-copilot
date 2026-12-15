@@ -218,3 +218,22 @@ async def test_mes_service_token_failure_is_not_user_auth(code: int) -> None:
         tools = await connect_mcp_tools(stack, server)
         failed = await tools[0].run({}, CTX)
         assert failed.error == "mes_service_auth" and not failed.evidence
+
+
+@pytest.mark.parametrize("tool", ["equipment_status", "defect_spike"])
+def test_time_is_metadata_not_numeric_evidence(tool: str) -> None:
+    payload = {
+        "asOf": "2026-12-01T09:00:00+09:00",
+        "sentences": [{"text": "알람 1건"}, {"text": "점검 필요"}],
+    }
+    content, items = parse_mes_answer(tool, json.dumps(payload))
+    assert all(item.as_of and item.as_of.isoformat() == payload["asOf"] for item in items)
+    assert "2026" not in content and items[0].numbers == ["1"]
+    del payload["asOf"]
+    assert parse_mes_answer(tool, json.dumps(payload))[1][0].as_of is None
+
+
+@pytest.mark.parametrize("invalid", ["2026-12-01T00:00:00", "broken", 0])
+def test_invalid_mes_time_rejected(invalid: object) -> None:
+    with pytest.raises(ValueError):
+        parse_mes_answer("equipment_status", json.dumps({"asOf": invalid, "sentences": []}))

@@ -132,6 +132,8 @@ def _handover(messages: Sequence[ChatMessage]) -> str:
             lines.append(f"- {label} 조회 실패 · 별도 확인 필요")
             continue
         sentence = blocks[key].split(" (근거:", 1)[0].rstrip(".")
+        if key == "mes:equipment_status#0" and "현재 상태 미확인" in sentence:
+            title = "지정 설비 마지막 기록"
         sentence = re.sub(r"(?<!\d)[.!?。](?=\s)", ",", sentence)
         lines.append(f"- {title} · {sentence} [근거: {key}]")
     return "\n".join(lines)

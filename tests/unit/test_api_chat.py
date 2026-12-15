@@ -349,3 +349,35 @@ def test_handover_partial_failure(client: TestClient, monkeypatch: pytest.Monkey
     assert "조회 실패" in body["answer"]
     assert ("48/1000" in body["answer"]) == (failed == "mes_equipment_status")
     assert ("활성 알람" in body["answer"]) == (failed == "mes_defect_spike")
+
+
+@pytest.mark.parametrize("stream", [True, False])
+def test_delayed_handover_preserves_time(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, stream: bool
+) -> None:
+    from copilot.tools.base import ToolContext, ToolResult
+    from copilot.tools.mes_mcp import parse_mes_answer
+
+    original = ToolRegistry.run
+
+    async def run(registry: ToolRegistry, name: str, args: dict[str, object], ctx: ToolContext) -> ToolResult:
+        if name != "mes_equipment_status":
+            return await original(registry, name, args, ctx)
+        payload = {
+            "asOf": "2026-12-01T03:00:00Z",
+            "sentences": [{"text": "설비 CHG-03 통신 지연으로 현재 상태 미확인, 마지막 기록 Running."}],
+        }
+        content, evidence = parse_mes_answer("equipment_status", json.dumps(payload))
+        return ToolResult(ok=True, content=content, evidence=evidence)
+
+    monkeypatch.setattr(ToolRegistry, "run", run)
+    response = client.post(
+        "/v1/chat",
+        headers=token(client, "demo", "supervisor"),
+        json={"question": "CHG-03 교대 인수인계", "stream": stream},
+    )
+    body = json.loads(response.text.strip().split("data: ")[-1]) if stream else response.json()
+    assert "지정 설비 현재 상태" not in body["answer"]
+    assert "현재 상태 미확인" in body["answer"]
+    assert body["evidence"][0]["as_of"] == "2026-12-01T03:00:00Z"
+    assert "as_of" not in body["evidence"][1]
