@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     rerank_base_url: str = ""
     rerank_model: str = ""
     rerank_candidates: int = Field(default=20, ge=1)
+    erp_url: str = ""
+    erp_api_key: SecretStr = SecretStr("")
+    mes_url: str = ""
+    mes_read_token: SecretStr = SecretStr("")
     mes_mcp_enabled: bool = False
     mes_mcp_command: str = "dotnet"
     mes_mcp_args: list[str] = []

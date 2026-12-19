@@ -13,7 +13,7 @@ from copilot.llm.types import ChatMessage, ChatResult, ToolCall, ToolSpec
 _CELL = re.compile(r"\b(?:셀\s*)?([A-Z]{1,3}\d{4,}[-\w]*)")
 _EQUIPMENT = re.compile(r"(?<![A-Z0-9-])((?:CHG|AGR|OCV|GRD)-[0-9]+|DEG-EXT)(?![A-Z0-9-])", re.I)
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-_EVIDENCE_LINE = re.compile(r"^\[((?:doc|mes):[^\]]+)\]\s*(.+)$")
+_EVIDENCE_LINE = re.compile(r"^\[((?:doc|mes|order):[^\]]+)\]\s*(.+)$")
 # 공백을 제거한 질문에서 실행 동사를 찾는다. 승인 주체·처리 이력 등은 조회 대상이다.
 _WRITE_REQUEST = re.compile(
     r"홀드(?:를)?걸(?:어|자)|정지시켜|멈춰|바꿔"
@@ -64,6 +64,13 @@ def _plan(question: str, tools: set[str]) -> list[ToolCall]:
             calls.append(ToolCall(id=uuid4().hex[:8], name=name, arguments=args))
 
     compact = "".join(q.split())
+    if "order_overview" in tools and (
+        order := re.search(
+            r"(?:생산오더|ERP 오더|오더번호)\s*[:#]?\s*([A-Za-z0-9_-]{1,32})(?=\s|$|[?])", question, re.I
+        )
+    ):
+        add("order_overview", {"order": order[1]})
+        return calls
     if "인수인계" in compact:
         ids = set(_EQUIPMENT.findall(question.upper()))
         if len(ids) == 1:

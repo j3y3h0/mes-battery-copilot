@@ -25,6 +25,7 @@ from copilot.rag.rerank import build_retriever
 from copilot.tools.base import ToolRegistry
 from copilot.tools.doc_search import SearchDocumentsTool
 from copilot.tools.mes_mcp import mes_tools
+from copilot.tools.orders import HttpReader, OrderTool, clients
 
 
 def create_app(settings: Settings | None = None, *, demo_corpus: Path | None = None) -> FastAPI:
@@ -60,6 +61,11 @@ def create_app(settings: Settings | None = None, *, demo_corpus: Path | None = N
             stack.push_async_callback(client.close)
             app.state.retriever = retriever
             registry = ToolRegistry()
+            if config.erp_url and config.mes_url and config.mes_read_token.get_secret_value():
+                erp, mes = clients(config)
+                await stack.enter_async_context(erp)
+                await stack.enter_async_context(mes)
+                registry.register(OrderTool(HttpReader(erp), HttpReader(mes)))
             registry.register(SearchDocumentsTool(retriever))
             for tool in await mes_tools(config, stack):
                 registry.register(tool)

@@ -177,3 +177,12 @@
 - 대안. 채팅 응답 시각을 사용하면 과거 품질 집계가 최신으로 보일 수 있다.
 - 결과. 시각이 없는 기존 도구와 고정 데이터에는 값을 붙이지 않는다. 시각 숫자는 모델의 수치 근거에서 제외한다.
 - 코드: `src/copilot/tools/base.py`, `src/copilot/tools/mes_mcp.py`, `src/copilot/api/chat.py`, `src/copilot/llm/demo.py`
+
+## ADR-022 생산오더 통합 조회
+- 맥락. ERP 수신 시점과 MES 실행 상태가 다를 수 있다.
+- 결정. 두 원본의 GET만 허용하고 출처를 분리한다. 관리자, 반장, 품질 담당자만 조회한다.
+- 대안. ERP 실적만으로 MES 상태를 추정하면 전송 지연을 놓친다.
+- 결과. COPILOT_ERP_URL, COPILOT_ERP_API_KEY, COPILOT_MES_URL, COPILOT_MES_READ_TOKEN을 설정한다.
+  MES 토큰은 조회 전용으로 발급하고 만료 시 교체한다. 두 URL은 서비스 루트이며 인증된 TLS를 사용한다.
+  에이전트 도구 order_overview에 ERP 오더번호를 전달한다. 분할 자식 작업지시는 합산하지 않는다.
+- 코드: `src/copilot/tools/orders.py`, `src/copilot/main.py`, `tests/test_orders.py`
